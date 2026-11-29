@@ -1,3 +1,6 @@
+### Rev 159
+- **Calendar > Send reminders: new "Copy all" button (ANC and HBNC, logins that can send).** Copies every provider's message in one list, each block headed by its number, provider name and mobile (or "no mobile number"), ready to paste into a broadcast tool. The per-provider **Copy** button is removed (use Copy all); the per-provider WhatsApp and SMS buttons are unchanged.
+
 ### Rev 157
 - **Calendar (ANC and HBNC): "Send reminders" for State / district / block logins.** On a calendar date, press **Send reminders** to get one message per service provider listing that provider's pending (due or missed) visits for the date, with **WhatsApp**, **SMS** (when the data has the provider's mobile, i.e. HBNC) and **Copy** buttons. The message opens on the sender's phone and is sent by the sender; nothing is sent automatically. ANC data has no provider mobile, so WhatsApp opens its contact chooser. Facility logins do not see the button.
 - **In-app visit reminder on Home for district / block / facility logins:** a banner with the visits missed in the last 14 days and due in the next 7 days, with an Open calendar button; Dismiss hides it for the day. Not shown for State login (large data).
