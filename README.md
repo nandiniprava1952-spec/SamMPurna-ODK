@@ -1,3 +1,17 @@
+### Rev 154
+- **SNCU-discharged babies: the visit schedule counts from the DATE OF DISCHARGE (Day 0, 3, 7, 14, 21, 28, 42), not from the date of birth.** Applies to the Calendar tab (Day 0 = the discharge-day visit is shown for these babies) and to "Missed Scheduled Repeat Visits" (Day 0 is still not counted as a missed repeat visit, as before). A baby is SNCU-discharged when the visit has the SNCU discharge answer yes (`class_discharge_sncu` / `discharge_sncu_input` / `discharge_sncu_reg`); the discharge date comes from `class_date_discharge_newborn`, `date_discharge_newborn_input` or `date_discharge_newborn_reg` (ignored when it is before the date of birth or more than 100 days after it - then the date of birth is used). The calendar list shows "Born ... - SNCU discharge ..." and the CSV has an SNCU discharge date column.
+- The version label now reads Rev 154.
+
+### Rev 153
+- **HBNC: "Missed Scheduled Repeat Visits" (and 3+ consecutive missed) fixed for the newer ODK form.** (1) The date of birth is now also read from `child_dob_input` and `class_child_dob` (the older code read only `delivery_date`, `date_of_birth`, `child_dob`, `child_dob_reg`, which exist on about 8% of the visits of the 26 Nov export, so most beneficiaries had no schedule at all). This also fills the DOD column / filter for those visits. (2) A schedule point (Day 3, 7, 14, 21, 28, 42 + 2 days) counts as done when its visit number was logged OR any visit of the beneficiary falls in its window, because the newer form has no visit-number column. (3) Beneficiaries with a recorded newborn death are no longer counted as missing visits. (4) The Day 3-42 schedule is applied to newborns only: a child whose first logged visit is after day 42 (+ 2 grace days) is an HBYC child and is not counted. Same rules as the Calendar tab, which also leaves those children out.
+- The version label now reads Rev 153.
+
+### Rev 152
+- **HBNC: new "Calendar" tab next to Home - scheduled visit calendar.** Month grid with the number of scheduled HBNC visits per date (red = missed, amber = due, green = done). Click a date to list the beneficiaries: child, mother / father, address (village or ward, facility, block, district), mobile, visit due (Visit 2-7 = Day 3 / 7 / 14 / 21 / 28 / 42), date of birth, status, last visit and ASHA / provider with mobile. Status chips (All / Due / Missed / Done), district / block / facility filters, a search box and a CSV download for the selected date. It follows the login (district / block / facility logins see only their own beneficiaries).
+- The calendar reads the date of birth from both ODK form versions (`delivery_date`, `child_dob_input`, `class_child_dob`, `child_dob_reg`). The other KPIs are unchanged. Note: in the newer export most visits carry the date of birth in `child_dob_input` / `class_child_dob`, which the older KPI code (`delivery_date`, `child_dob`, `child_dob_reg`) does not read.
+- A schedule point counts as Done when its visit number was logged or any visit falls in its window (day .. day + 2), so it also works when the form has no visit-number column.
+- The version label now reads Rev 152.
+
 # SAMMPurNA – MNC Dashboards (ANC · HBNC/HBYC/PNC)
 
 Single-file, offline-capable dashboard for Odisha NHM (Rev 93).
@@ -10,6 +24,15 @@ Single-file, offline-capable dashboard for Odisha NHM (Rev 93).
 ## What's new in Rev 93
 ### Near EDD now means "EDD in the current month"
 - **ANC module: "Near EDD" counts beneficiaries whose EDD falls in the current calendar month (1st to the last day, 30 or 31 / 28 or 29 days), not "today to +30 days".** Changed in the Home KPI card, the District Review table and the Summary Report (PDF / Word / Excel), the EDD-ratio metric, and the records filter ("Due this month", replaces "Due in next 30 days"; "Due in next 7 / 14 days" and "Overdue" are unchanged). The Summary Report header now prints "Near EDD window: 1-30 Nov 2026 (current month)". The month is taken from the date the dashboard or report is opened; it does not change with the Visit Date filters. EDDs earlier in the same month are included.
+
+### Rev 151
+- **ANC: new Calendar tab (next to Home).** Month calendar showing the two Home cards by date: **Near EDD** (amber, shown on each woman's EDD) and **Missed weekly visits - after 28 weeks** (red, shown on the last day of each 7-day week, from EDD-84 days up to the EDD, in which no visit was recorded once that week has fully passed). Tap a date to list the beneficiaries: name, husband, mobile (tap to call), village and facility, EDD or the missed week, last visit date and number of visits. The two figures at the top are the same numbers as the Home cards. It uses the same filters as the Home cards (District / Block / Facility are changed on the Home tab) and works for district, block and facility logins. Both types can be switched off with the tick boxes above the calendar.
+- The version label now reads Rev 151 and the build id (update check) is renewed.
+
+### Rev 150
+- **Update prompt no longer repeats.** The "Update available / Downloading update" card used to decide that a new version exists by comparing the server's ETag header of index.html with the one saved when the last update was downloaded. If the server gives a different ETag for the check than for the download, the app keeps finding a "new" version after every update. The check now compares a build id: every index.html carries an id in `var APP_BUILD` and the same id in a `<!--build:xxxxxxxxxxxx-->` tag at the very end of the file; the app reads the server's id from the last 400 bytes of index.html (a small Range request) and only offers an update when it differs from its own. The old ETag check remains only as a fallback when the server does not support Range requests. After an update the app also waits 10 minutes before checking again.
+- **Release note:** the id is a short hash of the file, written in two places (`APP_BUILD` and the end tag). Any new build must get a new id, otherwise phones will think they are already up to date. Builds made by Claude are stamped automatically; if index.html is edited by hand, change both places to the same new 12-character value.
+- The version label now reads Rev 150.
 
 ### Rev 149
 - **+ New Entry form in offline use ("Use offline (no cloud)") now matches the facility login:** field label "Service provider name" and no Visit number field (a known visit number is still saved). District and block logins do not have the + New Entry form.
