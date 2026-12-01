@@ -1,3 +1,7 @@
+### Rev 163
+- **Share app (QR):** the popup now shares the **QR as an image** (primary button) through the phone's share sheet, so WhatsApp receives the QR picture with the link as its caption instead of only the link text. **Download QR image** saves the PNG; **Send link on WhatsApp** (text link only) and **Copy link** remain. `install.html` got the same image sharing.
+- The version label now reads Rev 163 and the update id (`APP_BUILD`) was renewed.
+
 ### Rev 162
 - **Share app (QR):** new **Share app (QR)** button on the cover page (under Install app) and a **▦ Share app** button in the header after login. It opens a popup with the app's QR code (works offline), plus **Share**, **Share on WhatsApp** and **Copy link**. `install.html` (a stand-alone install / share page) and the `share/` folder (QR PNG / SVG and A4 poster) were added, and `sw.js` now always loads them from the network.
 - The version label now reads Rev 162 and the update id (`APP_BUILD`) was renewed so installed apps offer the update.

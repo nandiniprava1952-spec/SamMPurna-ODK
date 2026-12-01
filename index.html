@@ -1806,7 +1806,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
     if(REC_URL) document.getElementById('cloudCtl').style.display = 'inline-flex';
     try{ var ob = document.getElementById('odkSyncBtn'); if(ob) ob.style.display = (REC_URL && CLOUD_AUTH && CLOUD_AUTH.pass) ? '' : 'none'; }catch(e){}
     document.getElementById('lockName').textContent = DISTRICT_LOCK ? (DISTRICT_LOCK.facilityName ? DISTRICT_LOCK.facilityName + ' facility' : DISTRICT_LOCK.blockName ? DISTRICT_LOCK.name + ' \u203a ' + DISTRICT_LOCK.blockName + ' block' : DISTRICT_LOCK.name + ' district') : 'All districts (State)';
-    document.getElementById('lockName').textContent += '  \u00b7  Rev 162';   // shows which build is running
+    document.getElementById('lockName').textContent += '  \u00b7  Rev 163';   // shows which build is running
     document.getElementById('btn-training').style.display = DISTRICT_LOCK ? 'none' : '';   // Training Tracker: State login only
     cloudPull();
     cloudWarm('hbnc');
@@ -1896,7 +1896,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       DISTRICT_LOCK = null; CLOUD_AUTH = null;
       try{ sessionStorage.removeItem('sm_district_auth'); localStorage.removeItem('sm_district_auth'); }catch(x){}
       startDashboards();
-      document.getElementById('lockName').textContent = 'All districts \u00b7 Offline (no cloud)  \u00b7  Rev 162';
+      document.getElementById('lockName').textContent = 'All districts \u00b7 Offline (no cloud)  \u00b7  Rev 163';
       var lb = document.getElementById('logoutBtn'); if(lb) lb.style.display = 'none';
     };
     document.getElementById('gatePass').addEventListener('keydown', e=>{ if(e.key==='Enter') tryLogin(); });
@@ -1926,6 +1926,30 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
     var s=N+2*B;
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+s+' '+s+'" shape-rendering="crispEdges" style="display:block;width:100%;height:100%"><rect width="'+s+'" height="'+s+'" fill="#fff"/><path d="'+p+'" fill="#120c08"/></svg>';
   }
+  var qrFile=null;
+  function qrBlob(){
+    return new Promise(function(res,rej){
+      try{
+        var s=N+2*B, k=14, c=document.createElement('canvas'); c.width=c.height=s*k;
+        var x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.fillStyle='#120c08';
+        for(var y=0;y<N;y++){ for(var xx=0;xx<N;xx++){ if(M[y].charAt(xx)==='1') x.fillRect((xx+B)*k,(y+B)*k,k,k); } }
+        var done=function(){ try{ c.toBlob(function(b){ b?res(b):rej(new Error('blob')); },'image/png'); }catch(e){ rej(e); } };
+        var im=new Image();
+        im.onload=function(){ try{ var L=Math.round(c.width*0.2), o=Math.round((c.width-L)/2), p=Math.round(L*0.12); x.fillStyle='#fff'; x.fillRect(o-p,o-p,L+2*p,L+2*p); x.drawImage(im,o,o,L,L); }catch(e){} done(); };
+        im.onerror=done; im.src='icon-192.png';
+      }catch(e){ rej(e); }
+    });
+  }
+  function dl(b){
+    var u=URL.createObjectURL(b), a=document.createElement('a'); a.href=u; a.download='SamMPurna_QR.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); },4000);
+  }
+  function shareImg(){
+    if(!qrFile){ msg('Preparing image\u2026 tap again'); qrBlob().then(function(b){ qrFile=new File([b],'SamMPurna_QR.png',{type:'image/png'}); },function(){ msg('Could not make the image'); }); return; }
+    if(navigator.canShare&&navigator.canShare({files:[qrFile]})){
+      navigator.share({files:[qrFile],title:TITLE,text:TITLE+'\n'+APP_URL}).catch(function(){});
+    } else { dl(qrFile); msg('QR image saved \u2014 attach it in WhatsApp'); }
+  }
   var ov=null;
   function msg(t){ var m=ov&&ov.querySelector('.smsh-msg'); if(!m) return; m.textContent=t; setTimeout(function(){ if(m) m.textContent=''; },2500); }
   function copy(){
@@ -1947,8 +1971,9 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       '<div style="position:relative;background:#fff;border-radius:12px;padding:8px;width:230px;height:230px;margin:0 auto;box-sizing:content-box">'+qrSvg()+
       '<img src="icon-192.png" alt="" style="position:absolute;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);border-radius:10px;background:#fff;padding:3px;box-sizing:content-box"></div>'+
       '<div style="font-size:11.5px;color:#c9a58c;margin-top:10px;word-break:break-all">'+APP_URL+'</div>'+
-      '<button type="button" class="smsh-share" style="'+bs+'background:#fb923c;color:#120c08">Share</button>'+
-      '<a class="smsh-wa" target="_blank" rel="noopener" style="'+bs+'background:#25d366;color:#06240f">Share on WhatsApp</a>'+
+      '<button type="button" class="smsh-share" style="'+bs+'background:#fb923c;color:#120c08">Share QR image (WhatsApp etc.)</button>'+
+      '<button type="button" class="smsh-dl" style="'+bs+'background:#2a1a0e;color:#f5e9de;border:1px solid #5a3a22">Download QR image</button>'+
+      '<a class="smsh-wa" target="_blank" rel="noopener" style="'+bs+'background:#25d366;color:#06240f">Send link on WhatsApp</a>'+
       '<button type="button" class="smsh-copy" style="'+bs+'background:#2a1a0e;color:#f5e9de;border:1px solid #5a3a22">Copy link</button>'+
       '<button type="button" class="smsh-close" style="'+bs+'background:none;color:#c9a58c">Close</button>'+
       '<div class="smsh-msg" style="min-height:18px;font-size:12.5px;color:#fb923c;margin-top:4px"></div></div>';
@@ -1956,9 +1981,11 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
     ov.querySelector('.smsh-wa').href='https://wa.me/?text='+encodeURIComponent(TITLE+'\n'+APP_URL);
     ov.querySelector('.smsh-copy').onclick=copy;
     ov.querySelector('.smsh-close').onclick=close;
-    ov.querySelector('.smsh-share').onclick=function(){
-      if(navigator.share){ navigator.share({title:TITLE,text:TITLE,url:APP_URL}).catch(function(){}); } else copy();
+    ov.querySelector('.smsh-share').onclick=shareImg;
+    ov.querySelector('.smsh-dl').onclick=function(){
+      if(qrFile) dl(qrFile); else qrBlob().then(function(b){ qrFile=new File([b],'SamMPurna_QR.png',{type:'image/png'}); dl(qrFile); },function(){ msg('Could not make the image'); });
     };
+    if(!qrFile) qrBlob().then(function(b){ qrFile=new File([b],'SamMPurna_QR.png',{type:'image/png'}); },function(){});
     document.body.appendChild(ov);
     document.addEventListener('keydown',onKey);
   }
@@ -2034,7 +2061,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       var IDX=new URL('index.html',location.href).href, VER=new URL('__ver.json',location.href).href;
       var SMALL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
       var EVERY=30*60*1000, MIN_GAP=20000;
-      var APP_BUILD='e868ef2d451b';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
+      var APP_BUILD='c7695537f8f0';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
       var st='idle', busy=false, lastChk=0, card=null, hideT=0;
       var C=113.1; /* ring circumference (r=18) */
 
@@ -2289,4 +2316,4 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
 
 <!-- v7: HBNC danger pop-up renamed to "Newborn / child/mother danger signs" and now includes a third full choice list (mother danger sign codes M01-M09) alongside newborn and child, with recorded ones ticked. -->
 <!-- Validation freeze fix v2 applied: removed duplicate row-level click handler in ANC (was firing openModal + Validate together); hardened event propagation in both ANC and HBNC. -->
-<!--build:e868ef2d451b-->
+<!--build:c7695537f8f0-->
