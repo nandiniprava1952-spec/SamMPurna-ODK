@@ -55,6 +55,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;          // leave Google Apps Script sync etc. untouched
   if (url.searchParams.has('__chk')) return;           // update check / download → always network
+  if (/\/(install\.html|share\/)/.test(url.pathname)) return;   // share / install page and QR files → always network (not the app shell)
   const key = req.mode === 'navigate' ? new Request('./index.html') : req;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
