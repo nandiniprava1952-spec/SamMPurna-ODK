@@ -1806,7 +1806,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
     if(REC_URL) document.getElementById('cloudCtl').style.display = 'inline-flex';
     try{ var ob = document.getElementById('odkSyncBtn'); if(ob) ob.style.display = (REC_URL && CLOUD_AUTH && CLOUD_AUTH.pass) ? '' : 'none'; }catch(e){}
     document.getElementById('lockName').textContent = DISTRICT_LOCK ? (DISTRICT_LOCK.facilityName ? DISTRICT_LOCK.facilityName + ' facility' : DISTRICT_LOCK.blockName ? DISTRICT_LOCK.name + ' \u203a ' + DISTRICT_LOCK.blockName + ' block' : DISTRICT_LOCK.name + ' district') : 'All districts (State)';
-    document.getElementById('lockName').textContent += '  \u00b7  Rev 161';   // shows which build is running
+    document.getElementById('lockName').textContent += '  \u00b7  Rev 162';   // shows which build is running
     document.getElementById('btn-training').style.display = DISTRICT_LOCK ? 'none' : '';   // Training Tracker: State login only
     cloudPull();
     cloudWarm('hbnc');
@@ -1896,7 +1896,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       DISTRICT_LOCK = null; CLOUD_AUTH = null;
       try{ sessionStorage.removeItem('sm_district_auth'); localStorage.removeItem('sm_district_auth'); }catch(x){}
       startDashboards();
-      document.getElementById('lockName').textContent = 'All districts \u00b7 Offline (no cloud)  \u00b7  Rev 161';
+      document.getElementById('lockName').textContent = 'All districts \u00b7 Offline (no cloud)  \u00b7  Rev 162';
       var lb = document.getElementById('logoutBtn'); if(lb) lb.style.display = 'none';
     };
     document.getElementById('gatePass').addEventListener('keydown', e=>{ if(e.key==='Enter') tryLogin(); });
@@ -1915,6 +1915,70 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
 
 
 <script>
+/* Rev 162: Share app (QR) - button on the cover page and in the header; opens a popup with the app QR, Share / WhatsApp / Copy link */
+(function(){
+  if(window.top!==window.self) return;
+  var APP_URL='https://nandiniprava1952-spec.github.io/SamMPurna-ODK/', TITLE='SamMPurna MNC Dashboards \u2014 Odisha NHM';
+  var M='11111110101001110110001001011111101111111|10000010110110100100000011111110101000001|10111010100110011101010101011000001011101|10111010010011110010011000100111101011101|10111010000101001010100110001111001011101|10000010110001010011101101111100101000001|11111110101010101010101010101010101111111|00000000111110101011100100111010100000000|00111010110011110001110010010100011100111|11001001011010000101000111101011101110101|01000110001110100010110011011110110010000|11000101101000010100011101110011100001010|01010110110110000011010001001111010001110|10011000110101110110111101110110111110011|10101110011001000101010100011100010000000|11111101101111111100111101010000101111011|11011110010011111000011001010110010101101|11011100010010100111010000101111101111001|10000011011001100111101000111100010011100|00010101001010111001101111010001100011000|11000011110011101100111111110011110000111|00111101110011000111100100001011001111011|10101010001100000111000110010010100001000|01110100000010110111001101010000000101011|11011011111000111001111011010101000001100|11010101101110010110111110101111011111000|10101110011000011101000111010000101010000|11110101110110100111000111011001100111000|11000011110000000010011001010101000101101|11011100000000000010010010111100110110011|10000110101000110010111100000100111110110|10001101011100110001010011001001111011001|10001011001000001100111101000001111110110|00000000100111111011101110001000100010111|11111110011110011001011101111011101011000|10000010000011000111010011100010100011011|10111010111101010010011001011010111111101|10111010111101101001101000101110110100001|10111010100001100001100011011100011110110|10000010010011010101011000100011110011010|11111110011001100110111000110100000110100'.split('|'), N=M.length, B=4;
+  function qrSvg(){
+    var p='';
+    for(var y=0;y<N;y++){ for(var x=0;x<N;x++){ if(M[y].charAt(x)==='1') p+='M'+(x+B)+' '+(y+B)+'h1v1h-1z'; } }
+    var s=N+2*B;
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+s+' '+s+'" shape-rendering="crispEdges" style="display:block;width:100%;height:100%"><rect width="'+s+'" height="'+s+'" fill="#fff"/><path d="'+p+'" fill="#120c08"/></svg>';
+  }
+  var ov=null;
+  function msg(t){ var m=ov&&ov.querySelector('.smsh-msg'); if(!m) return; m.textContent=t; setTimeout(function(){ if(m) m.textContent=''; },2500); }
+  function copy(){
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(APP_URL).then(function(){ msg('Link copied'); },function(){ msg(APP_URL); }); }
+    else{ try{ var t=document.createElement('textarea'); t.value=APP_URL; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); msg('Link copied'); }catch(e){ msg(APP_URL); } }
+  }
+  function close(){ if(ov){ ov.remove(); ov=null; document.removeEventListener('keydown',onKey); } }
+  function onKey(e){ if(e.key==='Escape') close(); }
+  function open(){
+    if(ov) return;
+    ov=document.createElement('div');
+    ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','Share SamMPurna app');
+    ov.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+    var bs='display:block;width:100%;margin:8px 0 0;padding:11px;border:0;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;box-sizing:border-box;';
+    ov.innerHTML=
+      '<div style="background:#1c130c;color:#f5e9de;border:1px solid #fb923c;border-radius:16px;padding:18px;width:100%;max-width:340px;max-height:100%;overflow:auto;text-align:center;box-sizing:border-box">'+
+      '<div style="font-size:18px;font-weight:800">Share SamMPurna</div>'+
+      '<div style="font-size:12.5px;color:#c9a58c;margin:2px 0 12px">Scan to open &amp; install the app</div>'+
+      '<div style="position:relative;background:#fff;border-radius:12px;padding:8px;width:230px;height:230px;margin:0 auto;box-sizing:content-box">'+qrSvg()+
+      '<img src="icon-192.png" alt="" style="position:absolute;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);border-radius:10px;background:#fff;padding:3px;box-sizing:content-box"></div>'+
+      '<div style="font-size:11.5px;color:#c9a58c;margin-top:10px;word-break:break-all">'+APP_URL+'</div>'+
+      '<button type="button" class="smsh-share" style="'+bs+'background:#fb923c;color:#120c08">Share</button>'+
+      '<a class="smsh-wa" target="_blank" rel="noopener" style="'+bs+'background:#25d366;color:#06240f">Share on WhatsApp</a>'+
+      '<button type="button" class="smsh-copy" style="'+bs+'background:#2a1a0e;color:#f5e9de;border:1px solid #5a3a22">Copy link</button>'+
+      '<button type="button" class="smsh-close" style="'+bs+'background:none;color:#c9a58c">Close</button>'+
+      '<div class="smsh-msg" style="min-height:18px;font-size:12.5px;color:#fb923c;margin-top:4px"></div></div>';
+    ov.addEventListener('click',function(e){ if(e.target===ov) close(); });
+    ov.querySelector('.smsh-wa').href='https://wa.me/?text='+encodeURIComponent(TITLE+'\n'+APP_URL);
+    ov.querySelector('.smsh-copy').onclick=copy;
+    ov.querySelector('.smsh-close').onclick=close;
+    ov.querySelector('.smsh-share').onclick=function(){
+      if(navigator.share){ navigator.share({title:TITLE,text:TITLE,url:APP_URL}).catch(function(){}); } else copy();
+    };
+    document.body.appendChild(ov);
+    document.addEventListener('keydown',onKey);
+  }
+  window.smShareApp=open;
+  /* cover page button (under Install app) */
+  var gi=document.getElementById('gateInstall');
+  if(gi&&!document.getElementById('gateShare')){
+    var g=document.createElement('button'); g.type='button'; g.id='gateShare'; g.className=gi.className;
+    g.textContent='Share app (QR) / \u0b06\u0b2a\u0b4d \u0b38\u0b47\u0b5f\u0b3e\u0b30\u0b4d \u0b15\u0b30\u0b28\u0b4d\u0b24\u0b41';
+    g.onclick=open; gi.insertAdjacentElement('afterend',g);
+  }
+  /* header button (after login) */
+  var ln=document.getElementById('lockName');
+  if(ln&&ln.parentNode&&!document.getElementById('shareAppBtn')){
+    var h=document.createElement('button'); h.type='button'; h.id='shareAppBtn'; h.title='Share app (QR code)'; h.setAttribute('aria-label','Share app QR code');
+    h.textContent='\u25a6 Share app';
+    h.style.cssText='background:#2a1a0e;border:1px solid #fb923c;color:#fb923c;font-weight:700;font-size:12px;padding:4px 10px;min-height:30px;border-radius:7px;cursor:pointer;white-space:nowrap';
+    h.onclick=open; ln.parentNode.insertAdjacentElement('afterend',h);
+  }
+})();
 /* PWA: register service worker + install button + in-app update flow (top-level page only) */
 (function(){
   if(window.top!==window.self) return;
@@ -1970,7 +2034,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       var IDX=new URL('index.html',location.href).href, VER=new URL('__ver.json',location.href).href;
       var SMALL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
       var EVERY=30*60*1000, MIN_GAP=20000;
-      var APP_BUILD='16d70f6f8257';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
+      var APP_BUILD='e868ef2d451b';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
       var st='idle', busy=false, lastChk=0, card=null, hideT=0;
       var C=113.1; /* ring circumference (r=18) */
 
@@ -2225,4 +2289,4 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
 
 <!-- v7: HBNC danger pop-up renamed to "Newborn / child/mother danger signs" and now includes a third full choice list (mother danger sign codes M01-M09) alongside newborn and child, with recorded ones ticked. -->
 <!-- Validation freeze fix v2 applied: removed duplicate row-level click handler in ANC (was firing openModal + Validate together); hardened event propagation in both ANC and HBNC. -->
-<!--build:16d70f6f8257-->
+<!--build:e868ef2d451b-->

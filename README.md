@@ -1,3 +1,7 @@
+### Rev 162
+- **Share app (QR):** new **Share app (QR)** button on the cover page (under Install app) and a **▦ Share app** button in the header after login. It opens a popup with the app's QR code (works offline), plus **Share**, **Share on WhatsApp** and **Copy link**. `install.html` (a stand-alone install / share page) and the `share/` folder (QR PNG / SVG and A4 poster) were added, and `sw.js` now always loads them from the network.
+- The version label now reads Rev 162 and the update id (`APP_BUILD`) was renewed so installed apps offer the update.
+
 ### Rev 161
 - **ANC Calendar: Send reminders now also works in the VHND windows and EDD views** (State / district / block logins, as before; facility logins still do not see the button). In **VHND windows** the message lists the women whose VHND window ends on the selected date; in **EDD** it lists the women whose expected delivery date is that day. One message per service provider, with WhatsApp, SMS (when a mobile is in the data), Copy all, as in the Weekly view. VHND and EDD have no due / missed status, so the provider line shows the number of VHND windows or expected deliveries instead of "missed / due". The Home reminder banner is unchanged (weekly visits).
 - The version label now reads Rev 161 and the update id (`APP_BUILD`) was renewed.
