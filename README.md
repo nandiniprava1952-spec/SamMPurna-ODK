@@ -1,3 +1,7 @@
+### Rev 166
+- **Green buttons:** **Share app** (cover page and header) and **Send reminders** (Weekly / VHND / EDD calendar views in the ANC and HBNC modules) are now green so they stand out.
+- The version label now reads Rev 166 and the update id (`APP_BUILD`) was renewed.
+
 ### Rev 165
 - **ANC module, Filters:** *Visit date from* and *Visit date to* now come first, before District / Block / Facility / Village.
 - The version label now reads Rev 165 and the update id (`APP_BUILD`) was renewed.
