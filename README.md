@@ -1,3 +1,7 @@
+### Rev 164
+- **Automatic refresh from the cloud:** while the dashboard is open, every 10 minutes (and when the tab comes back to the front) it checks the cloud's small manifest and, only if new records were saved (for example by the ODK auto-sync), loads the latest records just like **Load latest**. It does not run for facility logins or offline sessions, while another cloud action is running, or after a CSV / Excel file was loaded by hand into that module (nothing unsaved is replaced); a manual cloud load turns it on again.
+- The version label now reads Rev 164 and the update id (`APP_BUILD`) was renewed.
+
 ### Rev 163
 - **Share app (QR):** the popup now shares the **QR as an image** (primary button) through the phone's share sheet, so WhatsApp receives the QR picture with the link as its caption instead of only the link text. **Download QR image** saves the PNG; **Send link on WhatsApp** (text link only) and **Copy link** remain. `install.html` got the same image sharing.
 - The version label now reads Rev 163 and the update id (`APP_BUILD`) was renewed.
