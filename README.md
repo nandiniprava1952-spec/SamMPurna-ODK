@@ -1,3 +1,7 @@
+### Rev 165
+- **ANC module, Filters:** *Visit date from* and *Visit date to* now come first, before District / Block / Facility / Village.
+- The version label now reads Rev 165 and the update id (`APP_BUILD`) was renewed.
+
 ### Rev 164
 - **Automatic refresh from the cloud:** while the dashboard is open, every 10 minutes (and when the tab comes back to the front) it checks the cloud's small manifest and, only if new records were saved (for example by the ODK auto-sync), loads the latest records just like **Load latest**. It does not run for facility logins or offline sessions, while another cloud action is running, or after a CSV / Excel file was loaded by hand into that module (nothing unsaved is replaced); a manual cloud load turns it on again.
 - The version label now reads Rev 164 and the update id (`APP_BUILD`) was renewed.
