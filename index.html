@@ -2038,19 +2038,22 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
     document.addEventListener('keydown',onKey);
   }
   window.smShareApp=open;
+  function shareIcon(sz){
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="'+sz+'" height="'+sz+'" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;display:block"><circle cx="20" cy="20" r="17.5"/><path d="M20 24V11M14.5 16.5L20 11l5.5 5.5M13 22v6.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V22"/></svg>';
+  }
   /* cover page button (under Install app) */
   var gi=document.getElementById('gateInstall');
   if(gi&&!document.getElementById('gateShare')){
     var g=document.createElement('button'); g.type='button'; g.id='gateShare'; g.className=gi.className;
-    g.textContent='Share app (QR) / \u0b06\u0b2a\u0b4d \u0b38\u0b47\u0b5f\u0b3e\u0b30\u0b4d \u0b15\u0b30\u0b28\u0b4d\u0b24\u0b41';
-    g.style.cssText='background:#16a34a;border-color:#16a34a;color:#fff;font-weight:700;'; g.onclick=open; gi.insertAdjacentElement('afterend',g);
+    g.innerHTML=shareIcon(24)+'<span>Share app (QR) / \u0b06\u0b2a\u0b4d \u0b38\u0b47\u0b5f\u0b3e\u0b30\u0b4d \u0b15\u0b30\u0b28\u0b4d\u0b24\u0b41</span>';
+    g.style.cssText='background:#16a34a;border-color:#16a34a;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;'; g.onclick=open; gi.insertAdjacentElement('afterend',g);
   }
   /* header button (after login) */
   var ln=document.getElementById('lockName');
   if(ln&&ln.parentNode&&!document.getElementById('shareAppBtn')){
     var h=document.createElement('button'); h.type='button'; h.id='shareAppBtn'; h.title='Share app (QR code)'; h.setAttribute('aria-label','Share app QR code');
-    h.textContent='\u25a6 Share app';
-    h.style.cssText='background:#16a34a;border:1px solid #16a34a;color:#fff;font-weight:700;font-size:12px;padding:4px 10px;min-height:30px;border-radius:7px;cursor:pointer;white-space:nowrap';
+    h.innerHTML=shareIcon(30)+'<span>Share app</span>';
+    h.style.cssText='background:transparent;border:0;color:#22c55e;font-weight:700;font-size:12px;padding:0 6px;min-height:30px;border-radius:15px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px';
     h.onclick=open; ln.parentNode.insertAdjacentElement('afterend',h);
   }
 })();
@@ -2109,7 +2112,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       var IDX=new URL('index.html',location.href).href, VER=new URL('__ver.json',location.href).href;
       var SMALL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
       var EVERY=30*60*1000, MIN_GAP=20000;
-      var APP_BUILD='625b58f2ace7';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
+      var APP_BUILD='5341c130e818';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
       var st='idle', busy=false, lastChk=0, card=null, hideT=0;
       var C=113.1; /* ring circumference (r=18) */
 
@@ -2364,4 +2367,4 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
 
 <!-- v7: HBNC danger pop-up renamed to "Newborn / child/mother danger signs" and now includes a third full choice list (mother danger sign codes M01-M09) alongside newborn and child, with recorded ones ticked. -->
 <!-- Validation freeze fix v2 applied: removed duplicate row-level click handler in ANC (was firing openModal + Validate together); hardened event propagation in both ANC and HBNC. -->
-<!--build:625b58f2ace7-->
+<!--build:5341c130e818-->
