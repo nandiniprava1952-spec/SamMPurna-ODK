@@ -2057,6 +2057,126 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
     h.onclick=open; ln.parentNode.insertAdjacentElement('afterend',h);
   }
 })();
+/* Rev 167: colour theme choice - Dark (original), Light (blue, like the ODK Web form) or Auto (follows the device). Remaps the colours of the
+   page and of every dashboard frame at run time; the choice is remembered on this device. */
+(function(){
+  if(window.top!==window.self) return;
+  var MAP={"bg": {"#120c08": "#f3f6fb", "#1c130c": "#ffffff", "#241810": "#eef3fa", "#241a10": "#eef3fa", "#2a1e12": "#e4ecf6", "#1b130c": "#eef3fa", "#2a1d12": "#e4ecf6", "#3a2a1c": "#e3ebf5", "#2e2015": "#dbe4ef", "#fb923c": "#1a5fa0", "#f97316": "#1a5fa0", "#1a2230": "#eef3fa", "#fdba74": "#cfe0f3"}, "text": {"#f5e9de": "#1f2937", "#c9a58c": "#5b6b7f", "#fb923c": "#1a5fa0", "#f97316": "#1a5fa0", "#fdba74": "#2b6cb0", "#f87171": "#dc2626", "#fbbf24": "#b45309", "#34d399": "#15803d", "#e6cdb6": "#475569", "#facc15": "#a16207", "#22c55e": "#15803d"}, "bd": {"#2e2015": "#d6dee9", "#3a2a1c": "#c7d3e3", "#3d2b1b": "#c7d3e3", "#5a4330": "#9fb2cc", "#fb923c": "#1a5fa0", "#f97316": "#1a5fa0", "#fdba74": "#7aa7d6"}, "any": {"#fb923c": "#1a5fa0", "#f97316": "#1a5fa0", "#2e2015": "#d6dee9"}}, RGBM={"251,146,60": "26,95,160", "249,115,22": "26,95,160", "248,113,113": "220,38,38", "251,191,36": "180,83,9", "52,211,153": "21,128,61", "74,222,128": "21,128,61", "245,233,222": "31,41,55"}, VARS="html[data-theme=\"light\"]{color-scheme:light;--bg:#f3f6fb;--panel:#ffffff;--accent:#1a5fa0;--accent2:#2b78c2;--text:#1f2937;--muted:#5b6b7f;--border:#d6dee9;--ink:#1f2937;--paper:#f3f6fb;--card:#ffffff;--teal:#1a5fa0;--teal-dark:#14487a;--teal-pale:rgba(26,95,160,.12);--amber:#b45309;--amber-pale:rgba(180,83,9,.12);--red:#dc2626;--red-pale:rgba(220,38,38,.10);--line:#d6dee9;--header:#1a5fa0;--navy:#1a5fa0;--navy2:#2b78c2;--steel:#7aa7d6;--safe:#15803d;--safe-bg:rgba(21,128,61,.12);--warn:#b45309;--warn-bg:rgba(180,83,9,.12);--danger:#dc2626;--danger-bg:rgba(220,38,38,.10);--ink-soft:#5b6b7f;--report-bg:#eef3fa;--report-bg-alt:#e4ecf6}html[data-theme=\"light\"] select,html[data-theme=\"light\"] input,html[data-theme=\"light\"] textarea{color-scheme:light}html[data-theme=\"light\"] header [style*=\"color:#fb923c\"]{color:#fde68a!important}html[data-theme=\"light\"] .oe-head{background:#1a5fa0!important;color:#ffffff!important}html[data-theme=\"light\"] .oe-head h2{color:#ffffff!important}html[data-theme=\"light\"] .oe-head button{color:#ffffff!important}", INLINE="[style*=\"background:#1c130c\"]{background:#ffffff!important}[style*=\"background: rgb(28, 19, 12)\"]{background:#ffffff!important}[style*=\"background:#1c130c !important\"]{background:#ffffff!important}[style*=\"background: rgb(28, 19, 12)\"]{background:#ffffff!important}[style*=\"background:#241a10\"]{background:#eef3fa!important}[style*=\"background: rgb(36, 26, 16)\"]{background:#eef3fa!important}[style*=\"background:#fb923c\"]{background:#1a5fa0!important}[style*=\"background: rgb(251, 146, 60)\"]{background:#1a5fa0!important}[style*=\"border:1px solid #3d2b1b\"]{border:1px solid #c7d3e3!important}[style*=\"border:1px solid #fb923c\"]{border:1px solid #1a5fa0!important}[style*=\"color:#c9a58c\"]{color:#5b6b7f!important}[style*=\"color: rgb(201, 165, 140)\"]{color:#5b6b7f!important}[style*=\"color:#f5e9de\"]{color:#1f2937!important}[style*=\"color: rgb(245, 233, 222)\"]{color:#1f2937!important}[style*=\"color:#fb923c\"]{color:#1a5fa0!important}[style*=\"color: rgb(251, 146, 60)\"]{color:#1a5fa0!important}[style*=\"background:#fb923c\"][style*=\"color:#120c08\"]{color:#ffffff!important}", KEY='sm_theme';
+  function kind(p){ p=p.toLowerCase(); if(p.indexOf('background')===0) return 'bg'; if(p==='color') return 'text'; if(/^(border|outline)/.test(p)) return 'bd'; return 'any'; }
+  function lightify(css){
+    css=css.replace(/\{([^{}]*)\}/g,function(m,body){
+      var accentBg=/background[^:;]*:[^;]*(?:#(?:fb923c|f97316)\b|var\(--(?:accent2?|navy2?|teal(?:-dark)?|header)\))/i.test(body);
+      body=body.replace(/([a-z-]+)(\s*:\s*)([^;]*)/gi,function(mm,prop,sep,val){
+        if(prop.indexOf('--')===0) return mm;
+        var k=kind(prop), mp=MAP[k];
+        if(prop.toLowerCase()==='color'&&accentBg) val=val.replace(/#(?:120c08|04121a|1c130c|241810)\b/ig,'#ffffff');
+        val=val.replace(/#[0-9a-f]{6}\b/ig,function(h){ var n=mp[h.toLowerCase()]; return n||h; });
+        return prop+sep+val;
+      });
+      return '{'+body+'}';
+    });
+    return css.replace(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)/g,function(m,r,g,b,a){
+      var n=RGBM[r+','+g+','+b]; if(!n) return m; return a===undefined?'rgb('+n+')':'rgba('+n+','+a+')';
+    });
+  }
+  function styleNode(s,light){
+    if(s.id&&s.id.indexOf('smTheme')===0) return;
+    if(s.__smo===undefined) s.__smo=s.textContent;
+    var t=light?lightify(s.__smo):s.__smo;
+    if(s.textContent!==t) s.textContent=t;
+  }
+  function applyDoc(doc,theme){
+    try{
+      if(!doc||!doc.documentElement) return;
+      var light=theme==='light';
+      doc.documentElement.setAttribute('data-theme',theme);
+      var list=doc.querySelectorAll('style');
+      for(var i=0;i<list.length;i++) styleNode(list[i],light);
+      var o=doc.getElementById('smThemeCss');
+      if(!o){ o=doc.createElement('style'); o.id='smThemeCss'; (doc.head||doc.documentElement).appendChild(o); }
+      o.textContent=light?(VARS+INLINE):'';
+      if(!doc.__smObs&&window.MutationObserver){
+        doc.__smObs=new MutationObserver(function(muts){
+          if(doc.documentElement.getAttribute('data-theme')!=='light') return;
+          muts.forEach(function(m){ [].forEach.call(m.addedNodes||[],function(n){
+            if(n.nodeType===1){ if(n.tagName==='STYLE') styleNode(n,true); else if(n.querySelectorAll){ [].forEach.call(n.querySelectorAll('style'),function(x){ styleNode(x,true); }); } }
+          }); });
+        });
+        doc.__smObs.observe(doc.documentElement,{childList:true,subtree:true});
+      }
+    }catch(e){}
+  }
+  var pref='dark', cur='dark';
+  try{ pref=localStorage.getItem(KEY)||'dark'; }catch(e){}
+  if(pref!=='dark'&&pref!=='light'&&pref!=='auto') pref='dark';
+  var mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: light)'):null;
+  function resolve(){ return pref==='auto'?((mq&&mq.matches)?'light':'dark'):pref; }
+  function metaTheme(t){ var m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute('content',t==='light'?'#1a5fa0':'#120c08'); }
+  function applyAll(){
+    cur=resolve();
+    applyDoc(document,cur); metaTheme(cur);
+    [].forEach.call(document.querySelectorAll('iframe'),function(f){ try{ applyDoc(f.contentDocument,cur); }catch(e){} });
+  }
+  /* frames are (re)loaded when a module is opened: bring any that is out of date in line */
+  setInterval(function(){
+    [].forEach.call(document.querySelectorAll('iframe'),function(f){
+      try{ var d=f.contentDocument; if(d&&d.documentElement&&d.body&&d.documentElement.getAttribute('data-theme')!==cur) applyDoc(d,cur); }catch(e){}
+    });
+  },1000);
+  if(mq&&mq.addEventListener) mq.addEventListener('change',function(){ if(pref==='auto') applyAll(); });
+  function setPref(v){ pref=v; try{ localStorage.setItem(KEY,v); }catch(e){} applyAll(); }
+  window.smSetTheme=setPref;
+
+  /* ---- chooser popup ---- */
+  var ov=null;
+  function close(){ if(ov){ ov.remove(); ov=null; document.removeEventListener('keydown',onKey); } }
+  function onKey(e){ if(e.key==='Escape') close(); }
+  function openChooser(){
+    if(ov) return;
+    ov=document.createElement('div');
+    ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','Choose colour theme');
+    ov.style.cssText='position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+    var opts=[['dark','Dark','\u0b05\u0b28\u0b4d\u0b27\u0b3e\u0b30','Original dark brown / orange'],['light','Light (blue)','\u0b06\u0b32\u0b4b\u0b15','White and blue, like the ODK Web form'],['auto','Auto','','Follows the phone / computer setting']];
+    var bs='display:flex;align-items:center;gap:12px;width:100%;margin:8px 0 0;padding:12px 14px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;text-align:left;box-sizing:border-box;';
+    var html='<div style="background:#1c130c;color:#f5e9de;border:1px solid #fb923c;border-radius:16px;padding:18px;width:100%;max-width:340px;box-sizing:border-box">'+
+      '<div style="font-size:18px;font-weight:800;text-align:center">Colour theme</div>'+
+      '<div style="font-size:12.5px;color:#c9a58c;margin:2px 0 6px;text-align:center">Choose how the app looks on this device</div>';
+    opts.forEach(function(o){
+      var on=pref===o[0];
+      html+='<button type="button" data-v="'+o[0]+'" style="'+bs+(on?'background:#fb923c;color:#120c08;border:2px solid #fb923c':'background:#2a1a0e;color:#f5e9de;border:1px solid #5a3a22')+'">'+
+        '<span style="font-size:18px;width:20px;text-align:center">'+(on?'\u2713':'')+'</span><span style="flex:1">'+o[1]+(o[2]?' / '+o[2]:'')+'<small style="display:block;font-weight:500;font-size:11.5px;opacity:.8;margin-top:2px">'+o[3]+'</small></span></button>';
+    });
+    html+='<button type="button" class="smth-close" style="'+bs+'justify-content:center;background:none;color:#c9a58c;border:0">Close</button></div>';
+    ov.innerHTML=html;
+    ov.addEventListener('click',function(e){ if(e.target===ov) close(); });
+    [].forEach.call(ov.querySelectorAll('button[data-v]'),function(b){ b.onclick=function(){ setPref(b.getAttribute('data-v')); close(); }; });
+    ov.querySelector('.smth-close').onclick=close;
+    document.body.appendChild(ov);
+    document.addEventListener('keydown',onKey);
+  }
+  window.smThemeChooser=openChooser;
+  function themeIcon(sz){
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="'+sz+'" height="'+sz+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;display:block"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>';
+  }
+  /* cover-page button (under Share app) */
+  var gs=document.getElementById('gateShare')||document.getElementById('gateInstall');
+  if(gs&&!document.getElementById('gateTheme')){
+    var g=document.createElement('button'); g.type='button'; g.id='gateTheme'; g.className=(document.getElementById('gateInstall')||gs).className;
+    g.innerHTML=themeIcon(20)+'<span>Theme: Dark / Light / Auto</span>';
+    g.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;';
+    g.onclick=openChooser; gs.insertAdjacentElement('afterend',g);
+  }
+  /* header button (after login) */
+  var sb=document.getElementById('shareAppBtn'), ln=document.getElementById('lockName');
+  var anchor=sb||(ln&&ln.parentNode);
+  if(anchor&&!document.getElementById('themeBtn')){
+    var h=document.createElement('button'); h.type='button'; h.id='themeBtn'; h.title='Colour theme'; h.setAttribute('aria-label','Colour theme');
+    h.innerHTML=themeIcon(22)+'<span>Theme</span>';
+    h.style.cssText='background:transparent;border:0;color:#fb923c;font-weight:700;font-size:12px;padding:0 6px;min-height:30px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px';
+    h.onclick=openChooser; anchor.insertAdjacentElement('afterend',h);
+  }
+  applyAll();
+})();
 /* PWA: register service worker + install button + in-app update flow (top-level page only) */
 (function(){
   if(window.top!==window.self) return;
@@ -2112,7 +2232,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       var IDX=new URL('index.html',location.href).href, VER=new URL('__ver.json',location.href).href;
       var SMALL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
       var EVERY=30*60*1000, MIN_GAP=20000;
-      var APP_BUILD='5341c130e818';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
+      var APP_BUILD='840a1123d731';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
       var st='idle', busy=false, lastChk=0, card=null, hideT=0;
       var C=113.1; /* ring circumference (r=18) */
 
@@ -2367,4 +2487,4 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
 
 <!-- v7: HBNC danger pop-up renamed to "Newborn / child/mother danger signs" and now includes a third full choice list (mother danger sign codes M01-M09) alongside newborn and child, with recorded ones ticked. -->
 <!-- Validation freeze fix v2 applied: removed duplicate row-level click handler in ANC (was firing openModal + Validate together); hardened event propagation in both ANC and HBNC. -->
-<!--build:5341c130e818-->
+<!--build:840a1123d731-->

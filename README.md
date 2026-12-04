@@ -1,3 +1,6 @@
+### Rev 167
+- **Colour theme choice:** new **Theme** button (cover page, and in the header after login) with **Dark** (the original look), **Light (blue)** (white and blue, like the ODK Web New Entry form) and **Auto** (follows the phone / computer setting). The choice is remembered on the device and applies to the cover page, the dashboards and the New Entry form.
+
 ### Rev 166
 - **Green buttons:** **Share app** (cover page and header) and **Send reminders** (Weekly / VHND / EDD calendar views in the ANC and HBNC modules) are now green so they stand out.
 - The version label now reads Rev 166 and the update id (`APP_BUILD`) was renewed.
