@@ -1,3 +1,6 @@
+### Rev 168
+- **Offline Records:** an entry that the cloud has confirmed (auto-save or **Save records to cloud**) now shows a green **☁ Saved to cloud** tag before its Edit button, in both ANC and HBNC. Editing the entry removes the tag until it is saved again. Entries are never removed automatically.
+
 ### Rev 167
 - **Colour theme choice:** new **Theme** button (cover page, and in the header after login) with **Dark** (the original look), **Light (blue)** (white and blue, like the ODK Web New Entry form) and **Auto** (follows the phone / computer setting). The choice is remembered on the device and applies to the cover page, the dashboards and the New Entry form.
 
