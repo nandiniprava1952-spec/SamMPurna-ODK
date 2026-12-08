@@ -1,3 +1,6 @@
+### Rev 169
+- **Facility login with no records:** the **＋ New Entry**, **Offline Records** and language buttons on the upload card were hidden whenever the phone was online, so a facility with 0 cloud records (for example HBNC) had no way to add an entry. They are now always shown for facility logins (ANC and HBNC).
+
 ### Rev 168
 - **Offline Records:** an entry that the cloud has confirmed (auto-save or **Save records to cloud**) now shows a green **☁ Saved to cloud** tag before its Edit button, in both ANC and HBNC. Editing the entry removes the tag until it is saved again. Entries are never removed automatically.
 
