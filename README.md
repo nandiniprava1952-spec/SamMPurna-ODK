@@ -1,3 +1,6 @@
+### Rev 170
+- **0 records, any login:** the full tab bar (Home, Calendar, Records, Treatment Tracker, Print / Export, ＋ New Entry, Offline Records, Load New CSV / Excel) is now shown in HBNC and ANC even when the facility has no cloud records, so the facility can add an entry straight away. The duplicate New Entry / Offline Records buttons on the upload card are hidden again; the Language row and GPS box stay.
+
 ### Rev 169
 - **Facility login with no records:** the **＋ New Entry**, **Offline Records** and language buttons on the upload card were hidden whenever the phone was online, so a facility with 0 cloud records (for example HBNC) had no way to add an entry. They are now always shown for facility logins (ANC and HBNC).
 
