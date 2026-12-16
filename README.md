@@ -1,3 +1,10 @@
+### Rev 173
+- **Load latest no longer waits for a sync's file swap:** if the saved files of one district / block were replaced by a sync while the list was being read, the app now fetches the current entry for just that scope and reads the new version at once, instead of failing and repeating the whole load after 20 s.
+- When a scope really cannot be read, the "Trying again in 20 s" message now names it and gives the reason, so the damaged one can be found.
+
+### Rev 172
+- **Faster Load latest:** the app now downloads up to 3 saved parts per request (new `chunkbatch` action in `Code.gs`), so a State login makes about a third of the round trips. With the old `Code.gs` it falls back to one part per request automatically. The new `Code.gs` also remembers the data folder instead of searching Drive for it on every request.
+
 ### Rev 171
 - **Treatment Tracker:** new **Print / PDF** button before **Sync with cloud** (ANC and HBNC). It works like **District Review**: it opens the tracker list exactly as filtered (the same rows as Download) in a full-screen report viewer with **Print / PDF**, **HTML** and **Close**; choose *Save as PDF* in the print window to get a PDF.
 

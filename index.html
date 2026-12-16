@@ -1454,14 +1454,31 @@ html #gate .box{flex:none;margin:0 auto;}
   let netActive = 0; const netQ = [];
   function netSlot(){ return new Promise(function(res){ const go = function(){ netActive++; res(); }; if(netActive < 8) go(); else netQ.push(go); }); }
   function netRelease(){ netActive--; const nx = netQ.shift(); if(nx) nx(); }
+  // Rev 172: up to 3 parts are asked for in ONE request ('chunkbatch'); an older Code.gs that does not know it is detected once
+  // ("Unknown action") and the app silently goes back to one part per request.
+  let chunkBatchOff = false;
   async function fetchChunks(key, m, label){
     const parts = new Array(m.total); let done = 0;
-    const idxs = []; for(let i = 0; i < m.total; i++) idxs.push(i);
-    await poolRun(idxs, 8, async function(i){
+    const groups = [];
+    for(let i = 0; i < m.total; i += 3){ const g = []; for(let k = i; k < Math.min(i + 3, m.total); k++) g.push(k); groups.push(g); }
+    await poolRun(groups, 8, async function(g){
       await netSlot();
-      try{ parts[i] = (await recCall('chunk', { module: key, scope: m.scope, uploadId: m.uploadId, idx: i })).data; }
+      try{
+        if(!chunkBatchOff){
+          try{
+            const jb = await recCall('chunkbatch', { module: key, scope: m.scope, uploadId: m.uploadId, idxs: g });
+            (jb.parts || []).forEach(function(pt){ parts[pt.idx] = pt.data; });
+          }catch(be){
+            if(/unknown action/i.test(String(be && be.message || be))) chunkBatchOff = true; else throw be;
+          }
+        }
+        if(chunkBatchOff){
+          for(let q = 0; q < g.length; q++) parts[g[q]] = (await recCall('chunk', { module: key, scope: m.scope, uploadId: m.uploadId, idx: g[q] })).data;
+        }
+        for(let q = 0; q < g.length; q++) if(typeof parts[g[q]] !== 'string') throw new Error('Cloud data part ' + g[q] + ' is missing - invalid chunk');
+      }
       finally{ netRelease(); }
-      done++;
+      done += g.length;
       cloudStatus('Loading ' + label + ' (' + done + '/' + m.total + ')...');
     });
     return parts.join('');
@@ -1514,8 +1531,9 @@ html #gate .box{flex:none;margin:0 auto;}
     }
     return arr;
   }
+  function errBrief(key, m){ const e = snapErr.get(key + '|' + m.scope + '|' + m.uploadId); return String(e && e.message || e || 'unknown error').replace(/\s+/g, ' ').slice(0, 70); }
   async function loadSnapshotRaw(key, m, label){
-    const id = key + '|' + m.scope + '|' + m.uploadId;
+    let id = key + '|' + m.scope + '|' + m.uploadId, hops = 0;
     const cached = await cacheGet(id);
     if(cached){
       try{
@@ -1536,6 +1554,18 @@ html #gate .box{flex:none;margin:0 auto;}
         sparsify(key, arr);
       }catch(err){
         arr = null; lastErr = err;
+        // Rev 174: if the files of this snapshot are gone because a sync has just replaced them, our list is out of date: fetch the
+        // current entry for this scope and read the new version straight away (instead of failing and retrying the whole load later).
+        if(hops < 3 && /not.?found|missing|incomplete|invalid chunk/i.test(String(err && err.message || err))){
+          try{
+            const jm = await recCall('manifest', { module: key });
+            const fe = (jm.manifests || []).find(function(x){ return x.scope === m.scope; });
+            if(fe && String(fe.uploadId) !== String(m.uploadId)){
+              m.uploadId = fe.uploadId; m.total = fe.total; m.count = fe.count; m.savedAt = fe.savedAt; m.role = fe.role;
+              id = key + '|' + m.scope + '|' + m.uploadId; hops++; attempt = 0; continue;
+            }
+          }catch(e2){}
+        }
         if(attempt < 3) await new Promise(r => setTimeout(r, 800 * attempt));
       }
     }
@@ -1552,7 +1582,7 @@ html #gate .box{flex:none;margin:0 auto;}
       const r = await cloudLoadModuleOnce(key, silent, a, ctx);
       if(r !== 'retry') return r;
       for(let sec = 20; sec > 0; sec -= 5){
-        cloudStatus('Some saved ' + MOD_LABEL[key] + ' data could not be read yet (a cloud sync may be running). Trying again in ' + sec + ' s (attempt ' + (a + 1) + ' of 3)...');
+        cloudStatus('Some saved ' + MOD_LABEL[key] + ' data could not be read yet (' + String(ctx.failedInfo || 'a cloud sync may be running').slice(0, 230) + '). Trying again in ' + sec + ' s (attempt ' + (a + 1) + ' of 3)...');
         await new Promise(function(r2){ setTimeout(r2, 5000); });
       }
     }
@@ -1594,10 +1624,10 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       const distMs = ms.filter(function(m){ return DISTRICT_ACCESS[m.scope]; });
       const blockMs = ms.filter(function(m){ return String(m.scope).charAt(0) === 'B'; });
       const distRows = new Map(), distMeta = new Map(), overrides = new Map();
-      const failed = []; let latest = 0;
+      const failed = [], failedInfo = []; let latest = 0;
       await poolRun(distMs, 2, async function(m){
         const arr = await loadSnapshot(key, m, scopeLabel(m.scope));
-        if(!arr){ failed.push(scopeLabel(m.scope)); return; }
+        if(!arr){ failed.push(scopeLabel(m.scope)); failedInfo.push(scopeLabel(m.scope) + ': ' + errBrief(key, m)); return; }
         distRows.set(m.scope, arr); distMeta.set(m.scope, m);
         if(m.savedAt > latest) latest = m.savedAt;
       });
@@ -1609,7 +1639,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
         const dm = distMeta.get(info.d);
         if(dm && (m.uploadId === dm.uploadId || m.savedAt <= dm.savedAt)) return;
         const arr = await loadSnapshot(key, m, scopeLabel(m.scope));
-        if(!arr){ failed.push(scopeLabel(m.scope)); return; }
+        if(!arr){ failed.push(scopeLabel(m.scope)); failedInfo.push(scopeLabel(m.scope) + ': ' + errBrief(key, m)); return; }
         let o = overrides.get(info.d); if(!o){ o = new Map(); overrides.set(info.d, o); }
         o.set(bk, arr);
         if(m.savedAt > latest) latest = m.savedAt;
@@ -1636,7 +1666,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
         for(let q = 0; q < all.length; q++){ const u = all[q] && all[q]._uuid; if(u != null && String(u).indexOf('offline-') === 0) fidx.set(String(u), q); }
         await poolRun(fMs, 4, async function(m){
           const arr = await loadSnapshot(key, m, scopeLabel(m.scope));
-          if(!arr){ failed.push(scopeLabel(m.scope)); return; }
+          if(!arr){ failed.push(scopeLabel(m.scope)); failedInfo.push(scopeLabel(m.scope) + ': ' + errBrief(key, m)); return; }
           if(m.savedAt > latest) latest = m.savedAt;
           for(let q = 0; q < arr.length; q++){
             const r = arr[q], u = String(r && r._uuid != null ? r._uuid : '');
@@ -1652,7 +1682,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       const dropped = !isFac && prev > 500 && all.length < prev * 0.5;
       if(failed.length || dropped){
         const names = failed.join(', ');
-        if(attempt < 3){ distRows.clear(); return 'retry'; }
+        if(attempt < 3){ distRows.clear(); ctx.failedInfo = failedInfo.join(' | '); return 'retry'; }
         const why = (failed.length ? 'Saved data for ' + names + ' could not be read (incomplete or damaged). ' : '') + (dropped ? 'The cloud returned ' + all.length.toLocaleString() + ' records but ' + prev.toLocaleString() + ' were on screen before. ' : '');
         if(!released && !ctx.released && prev > 0){
           cloudStatus('Cloud load incomplete - kept the ' + prev.toLocaleString() + ' records already on screen. ' + why + 'Wait for any sync to finish, then click Load latest again.', true);
@@ -2243,7 +2273,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       var IDX=new URL('index.html',location.href).href, VER=new URL('__ver.json',location.href).href;
       var SMALL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
       var EVERY=30*60*1000, MIN_GAP=20000;
-      var APP_BUILD='fff0aaff30aa';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
+      var APP_BUILD='7a5b2af359ed';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
       var st='idle', busy=false, lastChk=0, card=null, hideT=0;
       var C=113.1; /* ring circumference (r=18) */
 
@@ -2498,4 +2528,4 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
 
 <!-- v7: HBNC danger pop-up renamed to "Newborn / child/mother danger signs" and now includes a third full choice list (mother danger sign codes M01-M09) alongside newborn and child, with recorded ones ticked. -->
 <!-- Validation freeze fix v2 applied: removed duplicate row-level click handler in ANC (was firing openModal + Validate together); hardened event propagation in both ANC and HBNC. -->
-<!--build:fff0aaff30aa-->
+<!--build:7a5b2af359ed-->
