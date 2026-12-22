@@ -1,3 +1,21 @@
+### Rev 178
+- **ANC:** **Anemia (classified)** moved from the District / Block / Facility Matrix to the District / Block Review.
+- **ANC, District / Block Review:** new column **Anemia after 32 weeks (visits)**: visits at 32 weeks or more with an anemia classification; the % is out of all visits at 32 weeks or more.
+- The version label now reads Rev 178 and the update id (`APP_BUILD`) was renewed.
+
+### Rev 177
+- **ANC, District / Block / Facility Matrix:** the **Repeat Visits** and **Danger Signs** columns are removed. **Expected Delivery Per Month(RCH)** is added before Expected PW per month.
+- **ANC, District / Block Review:** the **Expected Delivery Per Month(RCH)** column is moved to the Matrix.
+- The version label now reads Rev 177 and the update id (`APP_BUILD`) was renewed.
+
+### Rev 176
+- **ANC, Repeat Visits after/from 28 weeks+ PW:** counting now starts at 28 weeks. A woman's first visit at or after 28 weeks is no longer a repeat, even if she had earlier visits. The general **Repeat Visits** column and cards are unchanged.
+- The version label now reads Rev 176 and the update id (`APP_BUILD`) was renewed.
+
+### Rev 175
+- **ANC, District / Block table:** column **Repeat Visits of 28 weeks+ PW** is renamed **Repeat Visits after/from 28 weeks+ PW**. The calculation is unchanged.
+- The version label now reads Rev 175 and the update id (`APP_BUILD`) was renewed.
+
 ### Rev 173
 - **Load latest no longer waits for a sync's file swap:** if the saved files of one district / block were replaced by a sync while the list was being read, the app now fetches the current entry for just that scope and reads the new version at once, instead of failing and repeating the whole load after 20 s.
 - When a scope really cannot be read, the "Trying again in 20 s" message now names it and gives the reason, so the damaged one can be found.
