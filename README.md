@@ -1,3 +1,7 @@
+### Rev 194
+- **ANC, District / Block / Facility Matrix:** new columns **Total Women Covered (28 weeks+ Visits)**, **Total Women Covered (Repeat Visits 28 weeks+)** and **Missed Visits** (number of missed weekly visits; the column before it counts women).
+- The version label now reads Rev 194 and the update id (`APP_BUILD`) was renewed.
+
 ### Rev 178
 - **ANC:** **Anemia (classified)** moved from the District / Block / Facility Matrix to the District / Block Review.
 - **ANC, District / Block Review:** new column **Anemia after 32 weeks (visits)**: visits at 32 weeks or more with an anemia classification; the % is out of all visits at 32 weeks or more.
