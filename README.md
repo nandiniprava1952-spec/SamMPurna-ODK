@@ -1,3 +1,7 @@
+### Rev 195
+- **ANC, Matrix:** **Missed Scheduled Repeat Visits** is renamed **Women with Missed Weekly Visits** (the summary card too), and **Missed Visits** is renamed **Number of Weekly Visits Missed**. Calculations are unchanged.
+- The version label now reads Rev 195 and the update id (`APP_BUILD`) was renewed.
+
 ### Rev 194
 - **ANC, District / Block / Facility Matrix:** new columns **Total Women Covered (28 weeks+ Visits)**, **Total Women Covered (Repeat Visits 28 weeks+)** and **Missed Visits** (number of missed weekly visits; the column before it counts women).
 - The version label now reads Rev 194 and the update id (`APP_BUILD`) was renewed.
