@@ -1,3 +1,11 @@
+### Rev 197
+- **ANC, missed weekly visits (Matrix columns, summary cards and their record lists):** only weeks ending within the selected Year / Month / date range are counted.
+- The version label now reads Rev 197 and the update id (`APP_BUILD`) was renewed.
+
+### Rev 196
+- **ANC, Matrix, Repeat Visits after/from 28 weeks+ PW:** now counted only within the selected period and filters, so in each row Total 28 weeks+ Visits minus Total Women Covered (28 weeks+) equals the repeat visits.
+- The version label now reads Rev 196 and the update id (`APP_BUILD`) was renewed.
+
 ### Rev 195
 - **ANC, Matrix:** **Missed Scheduled Repeat Visits** is renamed **Women with Missed Weekly Visits** (the summary card too), and **Missed Visits** is renamed **Number of Weekly Visits Missed**. Calculations are unchanged.
 - The version label now reads Rev 195 and the update id (`APP_BUILD`) was renewed.
