@@ -1,3 +1,7 @@
+### Rev 198
+- **ANC, Matrix, Women with Missed Weekly Visits and Number of Weekly Visits Missed:** now include women with no visit in the selected period. The summary cards and record lists do not include them.
+- The version label now reads Rev 198 and the update id (`APP_BUILD`) was renewed.
+
 ### Rev 197
 - **ANC, missed weekly visits (Matrix columns, summary cards and their record lists):** only weeks ending within the selected Year / Month / date range are counted.
 - The version label now reads Rev 197 and the update id (`APP_BUILD`) was renewed.
