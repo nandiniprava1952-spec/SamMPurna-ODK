@@ -1,3 +1,7 @@
+### Rev 199
+- **Upload summary and choice before saving to the cloud (ANC and HBNC):** when records from a loaded CSV / Excel file are about to be saved (automatically after loading, or with **Save records to cloud**), a window first shows how many records are on screen, how many can be saved and in how many districts, how many will be skipped (no recognisable district, or outside your district / block), and the date range. It then asks how the records join the cloud: **Add new records only** (records already in the cloud are left as they are; the default and the safest for ODK exports) or **Add new and update existing** (same id replaced by the file's version). **Cancel** saves nothing; the records stay on screen. The final message also says how many were already in the cloud and left unchanged. The automatic upload of offline New Entry records and facility logins are not asked.
+- The version label now reads Rev 199 and the update id (`APP_BUILD`) was renewed.
+
 ### Rev 198
 - **ANC, Matrix, Women with Missed Weekly Visits and Number of Weekly Visits Missed:** now include women with no visit in the selected period. The summary cards and record lists do not include them.
 - The version label now reads Rev 198 and the update id (`APP_BUILD`) was renewed.
