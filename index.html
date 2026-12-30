@@ -856,10 +856,23 @@ html #gate .box{flex:none;margin:0 auto;}
   const cloudBusy = {};
   const MOD_LABEL = { hbnc: 'HBNC / HBYC / PNC', anc: 'ANC Home Visit' };
   let lastCloudErr = '';
-  function cloudStatus(msg, isErr){
+  // Rev 200: one status line per module, so ANC and HBNC messages do not overwrite each other.
+  const statusLines = {};
+  function cloudStatus(msg, isErr, key){
     if(isErr) lastCloudErr = String(msg || '');
     const el = document.getElementById('cloudStatus');
-    if(el){ el.textContent = msg; el.style.color = isErr ? '#f87171' : '#c9a58c'; }
+    if(!el) return;
+    const k = String(key || '').replace(/_tt$/, '');
+    if(k) delete statusLines[''];
+    if(msg) statusLines[k] = { msg: msg, isErr: !!isErr }; else delete statusLines[k];
+    el.textContent = '';
+    Object.keys(statusLines).sort().forEach(function(n){
+      const line = document.createElement('span');
+      line.style.display = 'block';
+      line.style.color = statusLines[n].isErr ? '#f87171' : '#c9a58c';
+      line.textContent = (n ? n.toUpperCase() + ': ' : '') + statusLines[n].msg;
+      el.appendChild(line);
+    });
   }
   async function recCall(action, payload){
     // Google's web-app redirect sometimes answers with a 404/HTML page for a moment.
@@ -886,7 +899,7 @@ html #gate .box{flex:none;margin:0 auto;}
         lastErr = err;
         const transient = err.retry || err instanceof TypeError;   // HTML page or network hiccup
         if(!transient || attempt === 4) throw err;
-        cloudStatus('Cloud busy, retrying (' + attempt + '/3)...', false);
+        cloudStatus('Cloud busy, retrying (' + attempt + '/3)...', false, payload && payload.module);
         await new Promise(r => setTimeout(r, 1000 * attempt));
       }
     }
@@ -945,7 +958,7 @@ html #gate .box{flex:none;margin:0 auto;}
   }
   function cloudReady(key){
     if(!REC_URL) return false;
-    if(!CLOUD_AUTH || !CLOUD_AUTH.pass){ cloudStatus('Log out and log in again to use cloud sync.', true); return false; }
+    if(!CLOUD_AUTH || !CLOUD_AUTH.pass){ cloudStatus('Log out and log in again to use cloud sync.', true, key); return false; }
     return true;
   }
   function rowBlockKey(r, d){
@@ -1025,7 +1038,7 @@ html #gate .box{flex:none;margin:0 auto;}
     await poolRun(batches, 3, async function(b){
       await recCall('putbatch', { module: key, uploadId: uploadId, items: b });
       upDone++;
-      if(batches.length > 1) cloudStatus('Uploading (' + upDone + '/' + batches.length + ')...');
+      if(batches.length > 1) cloudStatus('Uploading (' + upDone + '/' + batches.length + ')...', false, key);
     });
     // The server updates its index one save at a time; if it is busy, wait a moment and try again (safe to repeat).
     const commitRetry = async function(payload){
@@ -1033,7 +1046,7 @@ html #gate .box{flex:none;margin:0 auto;}
         try{ return await recCall('commitbatch', payload); }
         catch(e){
           if(tries >= 5 || !/lock|busy|timeout/i.test(String(e.message))) throw e;
-          cloudStatus('Server busy, retrying (' + tries + '/4)...');
+          cloudStatus('Server busy, retrying (' + tries + '/4)...', false, key);
           await new Promise(function(r){ setTimeout(r, 4000 * tries); });
         }
       }
@@ -1107,20 +1120,20 @@ html #gate .box{flex:none;margin:0 auto;}
     opts = opts || {};
     const key = (typeof optKey === 'string' && optKey) ? optKey : lastDashboard;
     if(!cloudReady(key) || cloudBusy[key]) return;
-    if(!opts.onlyOffline && partialLoad[key]){ cloudStatus('Save blocked: the ' + MOD_LABEL[key] + ' records on screen are incomplete (the last cloud load did not finish). Click Load latest first, or load your full file with Load New CSV / Excel.', true); return false; }
+    if(!opts.onlyOffline && partialLoad[key]){ cloudStatus('Save blocked: the ' + MOD_LABEL[key] + ' records on screen are incomplete (the last cloud load did not finish). Click Load latest first, or load your full file with Load New CSV / Excel.', true, key); return false; }
     const w = frames[key] && frames[key].contentWindow;
-    if(!loaded[key] || !w || !w.__cloudGetRows){ cloudStatus('Dashboard not ready yet.', true); return; }
+    if(!loaded[key] || !w || !w.__cloudGetRows){ cloudStatus('Dashboard not ready yet.', true, key); return; }
     const got = w.__cloudGetRows();
     const isOffRow = function(r){ return r && String(r._uuid || '').indexOf('offline-') === 0; };
     // auto-sync uploads only the offline "+ New Entry" records (they are merged with what is already in the cloud)
     const rows = opts.onlyOffline ? (got.rows || []).filter(isOffRow) : got.rows;
     if(opts.onlyOffline && !rows.length) return true;   // nothing to upload (e.g. all offline entries deleted)
-    if(!rows || !rows.length){ cloudStatus('No records loaded in ' + MOD_LABEL[key] + ' - load a file first.', true); return; }
+    if(!rows || !rows.length){ cloudStatus('No records loaded in ' + MOD_LABEL[key] + ' - load a file first.', true, key); return; }
     if(!opts.onlyOffline && !opts.mode && !(CLOUD_AUTH && CLOUD_AUTH.facility)){
       const pick = await askUpload(key, rows, CLOUD_AUTH || {});
       if(!pick){
         lastCloudErr = 'Upload cancelled';
-        cloudStatus('Upload cancelled - nothing was saved to the cloud. The records stay on screen; click \u201cSave records to cloud\u201d when you want to save them.');
+        cloudStatus('Upload cancelled - nothing was saved to the cloud. The records stay on screen; click \u201cSave records to cloud\u201d when you want to save them.', false, key);
         return false;
       }
       opts.mode = pick;
@@ -1132,7 +1145,7 @@ html #gate .box{flex:none;margin:0 auto;}
       let saved = 0, skipped = 0, nAdded = 0, nUpdated = 0, nExisting = 0;
       const addOnly = opts.mode === 'add';
       const repaired = [], stillBad = [];
-      cloudStatus('Checking records already in the cloud...');
+      cloudStatus('Checking records already in the cloud...', false, key);
       const ms = ((await recCall('manifest', { module: key })).manifests) || [];
       const keySet = got.keys ? new Set(got.keys) : null;
       const keep = function(arr){
@@ -1148,18 +1161,18 @@ html #gate .box{flex:none;margin:0 auto;}
         // Facility login: save only this facility's own "+ New Entry" records, into its own scope (F<code>).
         const arr = rows.filter(function(r){ return isOffRow(r) && String(r.facility_code == null ? '' : r.facility_code).trim() === A.facility; });
         skipped = rows.length - arr.length;
-        if(!arr.length){ cloudStatus('No new entries from your facility to save.'); return true; }
+        if(!arr.length){ cloudStatus('No new entries from your facility to save.', false, key); return true; }
         const fs = 'F' + A.facility;
         const em = ms.find(function(m){ return m.scope === fs; });
         let old = [];
         if(em){
           old = await loadSnapshot(key, em, scopeLabel(fs));
           if(!old && snapDamaged(key, em)){ old = []; repaired.push(scopeLabel(fs)); }
-          if(!old){ cloudStatus('Could not read the entries already saved for your facility, so nothing was changed. Try again.', true); return; }
+          if(!old){ cloudStatus('Could not read the entries already saved for your facility, so nothing was changed. Try again.', true, key); return; }
         }
         const mg = mergeRows(old, keep(arr), addOnly);
         if(!em || mg.added || mg.updated){
-          cloudStatus('Saving ' + scopeLabel(fs) + '...');
+          cloudStatus('Saving ' + scopeLabel(fs) + '...', false, key);
           await putSnapshots(key, [{ scope: fs, b64: await gzipRowsB64(mg.rows, null), count: mg.rows.length }], uploadId);
         }
         saved = mg.rows.length; nAdded = mg.added; nUpdated = mg.updated;
@@ -1167,18 +1180,18 @@ html #gate .box{flex:none;margin:0 auto;}
         // Block login: save only this block's records.
         const arr = rows.filter(function(r){ return rowDistrictCode(r) === A.district && rowBlockKey(r, A.district) === A.block; });
         skipped = rows.length - arr.length;
-        if(!arr.length){ cloudStatus('No records for your block to save.', true); return; }
+        if(!arr.length){ cloudStatus('No records for your block to save.', true, key); return; }
         const em = ms.find(function(m){ return m.scope === 'B' + A.block; });
         let old = [];
         if(em){
           old = await loadSnapshot(key, em, scopeLabel('B' + A.block));
           if(!old && snapDamaged(key, em)){ old = []; repaired.push(scopeLabel('B' + A.block)); }   // saved copy is damaged: rebuild it from the records loaded here
-          if(!old){ cloudStatus('Could not read the records already saved for your block, so nothing was changed. Try again.', true); return; }
+          if(!old){ cloudStatus('Could not read the records already saved for your block, so nothing was changed. Try again.', true, key); return; }
         }
         const mg = mergeRows(old, keep(arr), addOnly);
         nExisting += mg.existing;
         if(!em || mg.added || mg.updated){
-          cloudStatus('Saving ' + scopeLabel('B' + A.block) + '...');
+          cloudStatus('Saving ' + scopeLabel('B' + A.block) + '...', false, key);
           await putSnapshots(key, [{ scope: 'B' + A.block, b64: await gzipRowsB64(mg.rows, null), count: mg.rows.length }], uploadId);
         }
         saved = mg.rows.length; nAdded = mg.added; nUpdated = mg.updated;
@@ -1190,21 +1203,21 @@ html #gate .box{flex:none;margin:0 auto;}
           let a = groups.get(d); if(!a){ a = []; groups.set(d, a); }
           a.push(r);
         });
-        if(!groups.size){ cloudStatus('No records with a recognisable district to save.', true); return; }
+        if(!groups.size){ cloudStatus('No records with a recognisable district to save.', true, key); return; }
         let n = 0, abort = false;
         const gl = Array.from(groups.entries());
         await poolRun(gl, rows.length > 30000 ? 1 : 2, async function(ent){
           if(abort) return;
           if(heapRatio() > 0.8){
             abort = true;
-            cloudStatus('The browser is running low on memory, so the save was paused. Districts finished so far are saved. Reload the page, log in and click \u201cSave records to cloud\u201d again to continue (districts already up to date are skipped quickly).', true);
+            cloudStatus('The browser is running low on memory, so the save was paused. Districts finished so far are saved. Reload the page, log in and click \u201cSave records to cloud\u201d again to continue (districts already up to date are skipped quickly).', true, key);
             return;
           }
           await new Promise(function(r){ setTimeout(r, 30); });          // let the browser free memory between districts
           const d = ent[0], arr = ent[1], myn = ++n;
-          cloudStatus('Merging ' + DISTRICT_ACCESS[d].name + ' with records already in the cloud (' + myn + '/' + groups.size + ')...');
+          cloudStatus('Merging ' + DISTRICT_ACCESS[d].name + ' with records already in the cloud (' + myn + '/' + groups.size + ')...', false, key);
           const ex = await loadDistrictEffective(key, ms, d);
-          if(ex.failed.length){ abort = true; cloudStatus('Could not read saved records for ' + ex.failed.join(', ') + ', so nothing was changed. Try again.', true); return; }
+          if(ex.failed.length){ abort = true; cloudStatus('Could not read saved records for ' + ex.failed.join(', ') + ', so nothing was changed. Try again.', true, key); return; }
           const mg = mergeRows(ex.rows, keep(arr), addOnly);
           nAdded += mg.added; nUpdated += mg.updated; nExisting += mg.existing;
           const all = mg.rows;
@@ -1226,17 +1239,17 @@ html #gate .box{flex:none;margin:0 auto;}
           });
           const bsnaps = [];
           for(const [bk, barr] of bg){ bsnaps.push({ scope: 'B' + bk, b64: await gzipRowsB64(barr, null), count: barr.length }); }
-          cloudStatus('Saving ' + DISTRICT_ACCESS[d].name + ' (' + myn + '/' + groups.size + ')...');
+          cloudStatus('Saving ' + DISTRICT_ACCESS[d].name + ' (' + myn + '/' + groups.size + ')...', false, key);
           if(bsnaps.length) await putSnapshots(key, bsnaps, uploadId);
           if(needDistrict) await putSnapshots(key, [{ scope: d, b64: await gzipRowsB64(all, null), count: all.length }], uploadId);
         });
         if(abort) return;
       }
-      cloudStatus((nAdded || nUpdated ? 'Saved to cloud: ' : 'Already up to date in the cloud (nothing new to upload): ') + saved.toLocaleString() + ' ' + MOD_LABEL[key] + ' records in total (' + nAdded.toLocaleString() + ' new, ' + nUpdated.toLocaleString() + ' updated, older records kept' + (addOnly && nExisting ? '; ' + nExisting.toLocaleString() + ' already in the cloud were left unchanged' : '') + ')' + (skipped ? ' (' + skipped + ' skipped: other/unknown district or block)' : '') + '.');
-      if(repaired.length || stillBad.length) cloudStatus((repaired.length ? 'Repaired damaged saved data for: ' + repaired.join(', ') + '. ' : '') + (stillBad.length ? 'Still damaged (the loaded file has no records for them): ' + stillBad.join(', ') + '.' : ''), stillBad.length > 0);
+      cloudStatus((nAdded || nUpdated ? 'Saved to cloud: ' : 'Already up to date in the cloud (nothing new to upload): ') + saved.toLocaleString() + ' ' + MOD_LABEL[key] + ' records in total (' + nAdded.toLocaleString() + ' new, ' + nUpdated.toLocaleString() + ' updated, older records kept' + (addOnly && nExisting ? '; ' + nExisting.toLocaleString() + ' already in the cloud were left unchanged' : '') + ')' + (skipped ? ' (' + skipped + ' skipped: other/unknown district or block)' : '') + '.', false, key);
+      if(repaired.length || stillBad.length) cloudStatus((repaired.length ? 'Repaired damaged saved data for: ' + repaired.join(', ') + '. ' : '') + (stillBad.length ? 'Still damaged (the loaded file has no records for them): ' + stillBad.join(', ') + '.' : ''), stillBad.length > 0, key);
       return true;
     }catch(e){
-      cloudStatus('Cloud save failed: ' + e.message, true);
+      cloudStatus('Cloud save failed: ' + e.message, true, key);
     }finally{ cloudBusy[key] = false; }
   }
 
@@ -1255,7 +1268,7 @@ html #gate .box{flex:none;margin:0 auto;}
       const rows = (op === 'save') ? rowsIn.map(function(r){ if(!keys) return r; const o = pickKeys(r, keys); if(r._uuid != null && o._uuid === undefined) o._uuid = r._uuid; return o; }) : rowsIn;
       const ids = new Set(rows.map(rowIdent));
       const uploadId = String(Date.now());
-      cloudStatus('Checking the cloud...');
+      cloudStatus('Checking the cloud...', false, key);
       const ms = ((await recCall('manifest', { module: key })).manifests) || [];
       const isOffRow = function(r){ return r && String(r._uuid || '').indexOf('offline-') === 0; };
       let touched = false;
@@ -1282,7 +1295,7 @@ html #gate .box{flex:none;margin:0 auto;}
         chB.forEach(function(bk){ if(!bg.has(bk)) bg.set(bk, []); });
         const bsnaps = [];
         for(const [bk, barr] of bg){ bsnaps.push({ scope: 'B' + bk, b64: await gzipRowsB64(barr, null), count: barr.length }); }
-        cloudStatus('Saving ' + scopeLabel(d) + '...');
+        cloudStatus('Saving ' + scopeLabel(d) + '...', false, key);
         if(bsnaps.length) await putSnapshots(key, bsnaps, uploadId);
         if(needDistrict) await putSnapshots(key, [{ scope: d, b64: await gzipRowsB64(all, null), count: all.length }], uploadId);
       }
@@ -1298,15 +1311,15 @@ html #gate .box{flex:none;margin:0 auto;}
         else { nw = old.filter(function(r){ return !ids.has(rowIdent(r)); }); changed = nw.length !== old.length; }
         if(!changed) continue;
         touched = true;
-        cloudStatus('Saving ' + scopeLabel(fs) + '...');
+        cloudStatus('Saving ' + scopeLabel(fs) + '...', false, key);
         await putSnapshots(key, [{ scope: fs, b64: await gzipRowsB64(nw, null), count: nw.length }], uploadId);
       }
       const msg = op === 'save' ? (touched ? 'Record saved to the cloud.' : 'Record already up to date in the cloud.')
                                 : (touched ? 'Record deleted from the cloud.' : 'The record was not found in the saved cloud data (removed from this screen only).');
-      cloudStatus(msg);
+      cloudStatus(msg, false, key);
       return { ok:true, msg:msg };
     }catch(e){
-      cloudStatus('Cloud update failed: ' + e.message, true);
+      cloudStatus('Cloud update failed: ' + e.message, true, key);
       return { ok:false, msg:'Cloud update failed: ' + e.message };
     }finally{ cloudBusy[key] = false; }
   }
@@ -1368,15 +1381,15 @@ html #gate .box{flex:none;margin:0 auto;}
         const w = frames[key] && frames[key].contentWindow;
         if(!loaded[key] || !w || !w.__cloudGetRows) continue;       // dashboard not ready yet - next attempt
         const sig = oeGet(OE_PEND + key);
-        cloudStatus('Auto-saving offline entries (' + MOD_LABEL[key] + ') to the cloud...');
+        cloudStatus('Auto-saving offline entries (' + MOD_LABEL[key] + ') to the cloud...', false, key);
         let ok = false;
         ok = await cloudSaveWait(key, { onlyOffline: true });
         if(ok){
           oeSet(OE_DONE + key, sig);
           if(oeGet(OE_PEND + key) === sig) oeSet(OE_PEND + key, '');   // unchanged while uploading
-          cloudStatus('\u2601 Offline entries (' + MOD_LABEL[key] + ') auto-saved to the cloud at ' + new Date().toLocaleTimeString() + '.');
+          cloudStatus('\u2601 Offline entries (' + MOD_LABEL[key] + ') auto-saved to the cloud at ' + new Date().toLocaleTimeString() + '.', false, key);
         } else {
-          cloudStatus('Offline entries (' + MOD_LABEL[key] + ') are safe on this phone; auto-save to the cloud will retry when the connection is good.', true);
+          cloudStatus('Offline entries (' + MOD_LABEL[key] + ') are safe on this phone; auto-save to the cloud will retry when the connection is good.', true, key);
         }
       }
     } finally { oeRunning = false; }
@@ -1433,7 +1446,7 @@ html #gate .box{flex:none;margin:0 auto;}
     if(!keys.length) return;
     if(!REC_URL) return;                                              // offline (no-cloud) mode
     if(!CLOUD_AUTH || !CLOUD_AUTH.pass){
-      keys.forEach(function(k){ if(!fileHintShown[k]){ fileHintShown[k] = true; try{ cloudStatus('New ' + MOD_LABEL[k] + ' file loaded. It will be saved to the cloud automatically after you log in.'); }catch(e){} } });
+      keys.forEach(function(k){ if(!fileHintShown[k]){ fileHintShown[k] = true; try{ cloudStatus('New ' + MOD_LABEL[k] + ' file loaded. It will be saved to the cloud automatically after you log in.', false, k); }catch(e){} } });
       return;
     }
     if(navigator.onLine === false){ keys.forEach(function(k){ fileRetryLater(k); }); return; }
@@ -1445,10 +1458,10 @@ html #gate .box{flex:none;margin:0 auto;}
         if(!loaded[key] || !w || !w.__cloudGetRows){ st.tries++; fileRetryLater(key); continue; }   // dashboard still starting
         if(st.count > FILE_AUTO_MAX || heapRatio() > 0.6){
           st.pending = false;
-          cloudStatus('Loaded ' + st.count.toLocaleString() + ' ' + MOD_LABEL[key] + ' records. The file is large, so the automatic cloud save was skipped to keep the browser from running out of memory. Click \u201cSave records to cloud\u201d when you are ready (a computer works best).');
+          cloudStatus('Loaded ' + st.count.toLocaleString() + ' ' + MOD_LABEL[key] + ' records. The file is large, so the automatic cloud save was skipped to keep the browser from running out of memory. Click \u201cSave records to cloud\u201d when you are ready (a computer works best).', false, key);
           continue;
         }
-        cloudStatus('Saving the newly loaded ' + MOD_LABEL[key] + ' records to the cloud' + (st.tries ? ' (attempt ' + (st.tries + 1) + ')' : '') + '...');
+        cloudStatus('Saving the newly loaded ' + MOD_LABEL[key] + ' records to the cloud' + (st.tries ? ' (attempt ' + (st.tries + 1) + ')' : '') + '...', false, key);
         const ok = await cloudSaveWait(key, {});
         if(!ok && /^Upload cancelled/.test(lastCloudErr || '')){ st.pending = false; st.tries = 0; continue; }
         if(ok){
@@ -1457,7 +1470,7 @@ html #gate .box{flex:none;margin:0 auto;}
           let reloaded = false, skippedReload = false;
           if(st.count > FILE_RELOAD_MAX || heapRatio() > 0.45){ skippedReload = true; }
           else { try{ reloaded = await cloudLoadModule(key, false); }catch(e){ reloaded = false; } }
-          cloudStatus('\u2601 New ' + MOD_LABEL[key] + ' records saved to the cloud' + (reloaded ? ' and the dashboard is updated with the latest records.' : (skippedReload ? '. Click \u201cLoad latest\u201d to see the combined records (skipped automatically to save memory).' : '.')));
+          cloudStatus('\u2601 New ' + MOD_LABEL[key] + ' records saved to the cloud' + (reloaded ? ' and the dashboard is updated with the latest records.' : (skippedReload ? '. Click \u201cLoad latest\u201d to see the combined records (skipped automatically to save memory).' : '.')), false, key);
         } else {
           st.tries++;
           const reason = lastCloudErr;
@@ -1465,9 +1478,9 @@ html #gate .box{flex:none;margin:0 auto;}
           const fatal = /No records loaded|recognisable district|No records for your block/i.test(reason);
           if(fatal || st.tries >= FILE_DELAYS.length){
             st.pending = false;
-            cloudStatus('Could not auto-save the new ' + MOD_LABEL[key] + ' file to the cloud (' + (reason || 'unknown reason') + '). Click \u201cSave records to cloud\u201d to try again.', true);
+            cloudStatus('Could not auto-save the new ' + MOD_LABEL[key] + ' file to the cloud (' + (reason || 'unknown reason') + '). Click \u201cSave records to cloud\u201d to try again.', true, key);
           } else {
-            cloudStatus('Cloud save did not complete (' + (reason || 'unknown reason') + '). Retrying automatically...', true);
+            cloudStatus('Cloud save did not complete (' + (reason || 'unknown reason') + '). Retrying automatically...', true, key);
             fileRetryLater(key);
           }
         }
@@ -1551,7 +1564,7 @@ html #gate .box{flex:none;margin:0 auto;}
       }
       finally{ netRelease(); }
       done += g.length;
-      cloudStatus('Loading ' + label + ' (' + done + '/' + m.total + ')...');
+      cloudStatus('Loading ' + label + ' (' + done + '/' + m.total + ')...', false, key);
     });
     return parts.join('');
   }
@@ -1610,14 +1623,14 @@ html #gate .box{flex:none;margin:0 auto;}
     if(cached){
       try{
         const hit = JSON.parse(await gunzipB64(cached));
-        if(Array.isArray(hit)){ cloudStatus('Loaded ' + label + ' from this device...'); return sparsify(key, hit); }
+        if(Array.isArray(hit)){ cloudStatus('Loaded ' + label + ' from this device...', false, key); return sparsify(key, hit); }
       }catch(e){}
     }
     let arr = null, lastErr = null;
     // A snapshot can arrive cut short for a moment; re-download it before giving up on it.
     for(let attempt = 1; attempt <= 3 && !arr; attempt++){
       try{
-        cloudStatus('Loading ' + label + (attempt > 1 ? ' (retry ' + attempt + ')' : '') + '...');
+        cloudStatus('Loading ' + label + (attempt > 1 ? ' (retry ' + attempt + ')' : '') + '...', false, key);
         let b64;
         try{ b64 = await fetchChunks(key, m, label); }catch(fe){ if(fe && typeof fe === 'object') fe._fetch = true; throw fe; }
         arr = JSON.parse(await gunzipB64(b64));
@@ -1654,7 +1667,7 @@ html #gate .box{flex:none;margin:0 auto;}
       const r = await cloudLoadModuleOnce(key, silent, a, ctx);
       if(r !== 'retry') return r;
       for(let sec = 20; sec > 0; sec -= 5){
-        cloudStatus('Some saved ' + MOD_LABEL[key] + ' data could not be read yet (' + String(ctx.failedInfo || 'a cloud sync may be running').slice(0, 230) + '). Trying again in ' + sec + ' s (attempt ' + (a + 1) + ' of 3)...');
+        cloudStatus('Some saved ' + MOD_LABEL[key] + ' data could not be read yet (' + String(ctx.failedInfo || 'a cloud sync may be running').slice(0, 230) + '). Trying again in ' + sec + ' s (attempt ' + (a + 1) + ' of 3)...', false, key);
         await new Promise(function(r2){ setTimeout(r2, 5000); });
       }
     }
@@ -1663,12 +1676,12 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
     if(!cloudReady(key)){ facWaitDone(key); return false; }
     if(cloudBusy[key]) return false;
     const w = frames[key] && frames[key].contentWindow;
-    if(!w || !w.__cloudIngest){ cloudStatus('Dashboard not ready yet.', true); facWaitDone(key); return false; }
+    if(!w || !w.__cloudIngest){ cloudStatus('Dashboard not ready yet.', true, key); facWaitDone(key); return false; }
     cloudBusy[key] = true;
     let released = false, ingested = false;
     if(attempt === 1){ try{ ctx.prev = (w.__cloudGetRows && w.__cloudGetRows().rows || []).length; }catch(e){ ctx.prev = 0; } }
     try{
-      cloudStatus('Checking cloud for ' + MOD_LABEL[key] + ' records...');
+      cloudStatus('Checking cloud for ' + MOD_LABEL[key] + ' records...', false, key);
       let j = null;
       const w0 = warm[key];
       if(attempt === 1 && silent && w0 && Date.now() - w0.t < 120000){ delete warm[key]; try{ j = await w0.manifest; }catch(e){ j = null; } }
@@ -1678,13 +1691,13 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       // saved data ON THE SERVER, so no other facility's records are ever sent to this device.
       let hist = [], histErr = '';
       if(CLOUD_AUTH && CLOUD_AUTH.facility){
-        try{ cloudStatus('Loading earlier ' + MOD_LABEL[key] + ' records of your facility...'); const hj = await recCall('facview', { module: key }); hist = hj.rows || []; }
+        try{ cloudStatus('Loading earlier ' + MOD_LABEL[key] + ' records of your facility...', false, key); const hj = await recCall('facview', { module: key }); hist = hj.rows || []; }
         catch(fe){ histErr = String(fe && fe.message || fe); }
       }
       if(!ms.length && !hist.length){
-        if(histErr){ cloudStatus('Could not load the earlier records of your facility (' + histErr + '). Use Load New CSV / Excel for those.', true); return false; }
+        if(histErr){ cloudStatus('Could not load the earlier records of your facility (' + histErr + '). Use Load New CSV / Excel for those.', true, key); return false; }
         const who = CLOUD_AUTH && CLOUD_AUTH.block ? 'your block' : MOD_LABEL[key];
-        cloudStatus(silent ? 'No ' + who + ' records in the cloud yet - load a file, then Save.' : 'No cloud records for ' + who + ' yet.');
+        cloudStatus(silent ? 'No ' + who + ' records in the cloud yet - load a file, then Save.' : 'No cloud records for ' + who + ' yet.', false, key);
         return false;
       }
       // Big data already on screen + the same data arriving from the cloud = two full copies in memory (tab crash).
@@ -1757,26 +1770,26 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
         if(attempt < 3){ distRows.clear(); ctx.failedInfo = failedInfo.join(' | '); return 'retry'; }
         const why = (failed.length ? 'Saved data for ' + names + ' could not be read (incomplete or damaged). ' : '') + (dropped ? 'The cloud returned ' + all.length.toLocaleString() + ' records but ' + prev.toLocaleString() + ' were on screen before. ' : '');
         if(!released && !ctx.released && prev > 0){
-          cloudStatus('Cloud load incomplete - kept the ' + prev.toLocaleString() + ' records already on screen. ' + why + 'Wait for any sync to finish, then click Load latest again.', true);
+          cloudStatus('Cloud load incomplete - kept the ' + prev.toLocaleString() + ' records already on screen. ' + why + 'Wait for any sync to finish, then click Load latest again.', true, key);
           return false;
         }
-        if(!all.length){ cloudStatus('Cloud load failed: saved data for ' + names + ' looks incomplete or damaged - open the module, load that file, click Save records to cloud, then retry.', true); return false; }
+        if(!all.length){ cloudStatus('Cloud load failed: saved data for ' + names + ' looks incomplete or damaged - open the module, load that file, click Save records to cloud, then retry.', true, key); return false; }
         { const __nm = latest ? 'Cloud (INCOMPLETE, saved ' + new Date(latest).toLocaleString() + ')' : 'Cloud (INCOMPLETE)'; await (w.__cloudIngestAsync ? w.__cloudIngestAsync(all, __nm) : w.__cloudIngest(all, __nm)); } ingested = true;
         partialLoad[key] = true;
-        cloudStatus('WARNING: only ' + all.length.toLocaleString() + ' ' + MOD_LABEL[key] + ' records loaded - this is NOT the full data. ' + why + 'Saving to the cloud is blocked. Wait for any sync to finish and click Load latest again (or load your file with Load New CSV / Excel).', true);
+        cloudStatus('WARNING: only ' + all.length.toLocaleString() + ' ' + MOD_LABEL[key] + ' records loaded - this is NOT the full data. ' + why + 'Saving to the cloud is blocked. Wait for any sync to finish and click Load latest again (or load your file with Load New CSV / Excel).', true, key);
         return false;
       }
       partialLoad[key] = false;
       { const __nm = latest ? 'Cloud (saved ' + new Date(latest).toLocaleString() + ')' : 'Cloud'; await (w.__cloudIngestAsync ? w.__cloudIngestAsync(all, __nm) : w.__cloudIngest(all, __nm)); } ingested = true;   /* Rev 137: HBNC loads in slices so the page stays responsive */
-      cloudStatus('Loaded ' + all.length.toLocaleString() + ' ' + MOD_LABEL[key] + ' records from cloud.' + (histErr ? ' (Earlier records of your facility could not be loaded: ' + histErr + ')' : ''), !!histErr);
+      cloudStatus('Loaded ' + all.length.toLocaleString() + ' ' + MOD_LABEL[key] + ' records from cloud.' + (histErr ? ' (Earlier records of your facility could not be loaded: ' + histErr + ')' : ''), !!histErr, key);
       return true;
     }catch(e){
-      cloudStatus('Cloud load failed: ' + e.message, true);
+      cloudStatus('Cloud load failed: ' + e.message, true, key);
       return false;
     }finally{
       cloudBusy[key] = false;
       facWaitDone(key);
-      if((released || ctx.released) && !ingested && attempt >= 3) cloudStatus('The cloud load did not finish, and the data on screen was cleared to free memory. Click \u201cLoad latest\u201d again or load your file again.', true);
+      if((released || ctx.released) && !ingested && attempt >= 3) cloudStatus('The cloud load did not finish, and the data on screen was cleared to free memory. Click \u201cLoad latest\u201d again or load your file again.', true, key);
     }
   }
   function ttScope(e){
@@ -1829,7 +1842,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
         snaps.push({ scope: s, b64: await gzipRowsB64(arr, null), count: arr.length });
         pushed += dirty;
       }
-      if(snaps.length){ cloudStatus('Saving treatment entries...'); await putSnapshots(mod, snaps, String(Date.now())); }
+      if(snaps.length){ cloudStatus('Saving treatment entries...', false, key); await putSnapshots(mod, snaps, String(Date.now())); }
       const pulled = w.__ttSet(Array.from(merged.values()));
       return { ok: true, pushed: pushed, pulled: pulled, msg: 'Cloud sync done: ' + pulled + ' entr' + (pulled === 1 ? 'y' : 'ies') + ' updated from cloud, ' + pushed + ' sent to cloud.' };
     }catch(e){
@@ -1878,21 +1891,21 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
     if(!REC_URL || !CLOUD_AUTH || !CLOUD_AUTH.pass){ cloudStatus('Sign in with cloud access to sync from ODK.', true); return; }
     if(odkSyncBusy) return;
     const key = lastDashboard || 'hbnc';
-    if(cloudBusy[key]){ cloudStatus('Another cloud save / load is running. Try again in a moment.', true); return; }
+    if(cloudBusy[key]){ cloudStatus('Another cloud save / load is running. Try again in a moment.', true, key); return; }
     odkSyncBusy = true;
     const btn = document.getElementById('odkSyncBtn'); if(btn) btn.disabled = true;
     try{
-      cloudStatus('Syncing from ODK Central... (can take a minute)');
+      cloudStatus('Syncing from ODK Central... (can take a minute)', false, key);
       const j = await recCall('odksync', { module: key });
       if(j.changed || j.reload){   // reload also when someone else synced a moment ago
-        cloudStatus((j.msg || 'ODK sync finished.') + ' Loading the latest records...');
+        cloudStatus((j.msg || 'ODK sync finished.') + ' Loading the latest records...', false, key);
         const ok = await cloudLoadModule(key, false);
-        if(ok !== false) cloudStatus((j.msg || 'ODK sync finished.') + ' Loaded the latest records.');
+        if(ok !== false) cloudStatus((j.msg || 'ODK sync finished.') + ' Loaded the latest records.', false, key);
       } else {
-        cloudStatus(j.msg || 'ODK sync finished. Nothing new.');
+        cloudStatus(j.msg || 'ODK sync finished. Nothing new.', false, key);
       }
     }catch(e){
-      cloudStatus('ODK sync failed: ' + (e && e.message ? e.message : e), true);
+      cloudStatus('ODK sync failed: ' + (e && e.message ? e.message : e), true, key);
     }finally{
       odkSyncBusy = false;
       if(btn) btn.disabled = false;
@@ -1939,7 +1952,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       const j = await recCall('manifest', { module: key });
       const sig = manifestSig(j.manifests);
       if(sig && sig !== autoSig[key] && !cloudBusy[key] && !autoDirty[key]){
-        cloudStatus('New ' + MOD_LABEL[key] + ' records found in the cloud - refreshing...');
+        cloudStatus('New ' + MOD_LABEL[key] + ' records found in the cloud - refreshing...', false, key);
         await cloudLoadModule(key, true);
       }
     }catch(e){ /* quiet: the next check tries again */ }
@@ -1967,7 +1980,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
     if(REC_URL) document.getElementById('cloudCtl').style.display = 'inline-flex';
     try{ var ob = document.getElementById('odkSyncBtn'); if(ob) ob.style.display = (REC_URL && CLOUD_AUTH && CLOUD_AUTH.pass) ? '' : 'none'; }catch(e){}
     document.getElementById('lockName').textContent = DISTRICT_LOCK ? (DISTRICT_LOCK.facilityName ? DISTRICT_LOCK.facilityName + ' facility' : DISTRICT_LOCK.blockName ? DISTRICT_LOCK.name + ' \u203a ' + DISTRICT_LOCK.blockName + ' block' : DISTRICT_LOCK.name + ' district') : 'All districts (State)';
-    document.getElementById('lockName').textContent += '  \u00b7  Rev 199';   // shows which build is running
+    document.getElementById('lockName').textContent += '  \u00b7  Rev 200';   // shows which build is running
     document.getElementById('btn-training').style.display = DISTRICT_LOCK ? 'none' : '';   // Training Tracker: State login only
     cloudPull();
     cloudWarm('hbnc');
@@ -2057,7 +2070,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       DISTRICT_LOCK = null; CLOUD_AUTH = null;
       try{ sessionStorage.removeItem('sm_district_auth'); localStorage.removeItem('sm_district_auth'); }catch(x){}
       startDashboards();
-      document.getElementById('lockName').textContent = 'All districts \u00b7 Offline (no cloud)  \u00b7  Rev 199';
+      document.getElementById('lockName').textContent = 'All districts \u00b7 Offline (no cloud)  \u00b7  Rev 200';
       var lb = document.getElementById('logoutBtn'); if(lb) lb.style.display = 'none';
     };
     document.getElementById('gatePass').addEventListener('keydown', e=>{ if(e.key==='Enter') tryLogin(); });
@@ -2345,7 +2358,7 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
       var IDX=new URL('index.html',location.href).href, VER=new URL('__ver.json',location.href).href;
       var SMALL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
       var EVERY=30*60*1000, MIN_GAP=20000;
-      var APP_BUILD='699db993d1c2';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
+      var APP_BUILD='5c39116cd039';   /* Rev 150: id of THIS index.html; the same id is written in a <!--build:...--> tag at the very end of the file */
       var st='idle', busy=false, lastChk=0, card=null, hideT=0;
       var C=113.1; /* ring circumference (r=18) */
 
@@ -2600,4 +2613,4 @@ async function cloudLoadModuleOnce(key, silent, attempt, ctx){
 
 <!-- v7: HBNC danger pop-up renamed to "Newborn / child/mother danger signs" and now includes a third full choice list (mother danger sign codes M01-M09) alongside newborn and child, with recorded ones ticked. -->
 <!-- Validation freeze fix v2 applied: removed duplicate row-level click handler in ANC (was firing openModal + Validate together); hardened event propagation in both ANC and HBNC. -->
-<!--build:699db993d1c2-->
+<!--build:5c39116cd039-->
